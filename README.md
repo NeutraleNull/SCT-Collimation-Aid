@@ -1,8 +1,14 @@
-# SCT collimation from defocused stars – feasibility study
+# SCT star collimation aid
 
-Simulation study: can a Schmidt–Cassegrain (classic, aplanatic/ACF type, EdgeHD type) be collimated from defocused stars across the whole field, like the Newton and RC collimation aids? Results, method and limits: [docs/method.md](docs/method.md).
+Collimation of a Schmidt–Cassegrain (classic SCT, aplanatic / Meade ACF type, Celestron EdgeHD type) from defocused stars across the whole field, like the Newton and RC collimation aids.
 
-- `core/`: SCT ray tracer and designs (`optics.js`), solver and tolerances (`solver.js`), measurement (`measure.js`); donut analysis, field fits and seeing simulator taken over from the RC project.
-- `experiments/`: the scripts behind every number in the study (Node.js ≥ 20, no dependencies).
+- **Feasibility study** (simulation): results, method and limits in [docs/method.md](docs/method.md).
+- **N.I.N.A. plugin “SCT-Kollimation”** (test version, simulation only): [nina/README.md](nina/README.md) · [Deutsch](nina/README.de.md).
 
-No plugin yet. Licence: GPL-3.0.
+## Contents
+
+- `core/`: SCT ray tracer, designs and plugin presets (`optics.js`), solver and tolerances (`solver.js`), measurement (`measure.js`). Donut analysis, field fits and seeing simulator are taken over from the RC project.
+- `experiments/`: the scripts behind every number in the study, and the fixture exporters for the C# tests (Node.js ≥ 20, no dependencies).
+- `nina/`: the plugin (C#, .NET 8) with its measurement core and tests.
+
+Licence: GPL-3.0.

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>CollimationSCT.Core</RootNamespace>
+    <Description>Measurement core: donut analysis, field models, optical model and solver, plus the transport-independent parts of the plugin HTTP interface. No NINA / WPF dependency.</Description>
+  </PropertyGroup>
+</Project>

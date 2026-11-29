@@ -213,6 +213,47 @@ export const EDGE11 = { ...C11, name: 'SCT 11" f/10 EdgeHD type', key: 'edge11',
 
 export const SCOPES = { c8: C8, c11: C11, acf8: ACF8, edge8: EDGE8, edge11: EDGE11 };
 
+// Further tubes for the plugin presets. Optical data from the published specifications (aperture,
+// focal length, obstruction; primary f/2, the 9.25" f/2.5); the mechanical data are scaled from
+// the 8" and 11" and only need to be plausible: the screw advice converges in a few rounds even
+// with a 20 % error in the sensitivity.
+export const C6 = {
+  ...C8, name: 'SCT 6" f/10 (classic)', key: 'c6',
+  D: 152.4, F: 1500, f1: 304.8, b: 140, secGap: 10, obsD: 57, obsLen: 8, secD: 50, priD: 162, holeD: 40,
+  bafID: 32, bafOD: 37, bafZ: 90, bafZ2: -16, portD: 38, portZ: -40, secPivot: 10, corrT: 3.5,
+  secondaryScrews: { radius: 11, pitch: 0.794, angles: [90, -30, -150], labels: ['1', '2', '3'] },
+};
+export const C925 = {
+  ...C8, name: 'SCT 9.25" f/10 (classic)', key: 'c925',
+  D: 235, F: 2350, f1: 587.5, b: 175, secGap: 14, obsD: 85, obsLen: 11, secD: 76, priD: 247, holeD: 56,
+  bafID: 46, bafOD: 52, bafZ: 150, bafZ2: -22, portD: 46, portZ: -50, secPivot: 13, corrT: 4.5,
+  secondaryScrews: { radius: 15, pitch: 0.794, angles: [90, -30, -150], labels: ['1', '2', '3'] },
+};
+export const C14 = {
+  ...C11, name: 'SCT 14" f/11 (classic)', key: 'c14',
+  D: 355.6, F: 3910, f1: 711.2, b: 230, secGap: 18, obsD: 114, obsLen: 14, secD: 104, priD: 370, holeD: 80,
+  bafID: 64, bafOD: 72, bafZ: 210, bafZ2: -30, portD: 64, portZ: -65, secPivot: 16, corrT: 6.0,
+  secondaryScrews: { radius: 19, pitch: 0.794, angles: [90, -30, -150], labels: ['1', '2', '3'] },
+};
+export const EDGE925 = { ...C925, name: 'SCT 9.25" f/10 EdgeHD type', key: 'edge925', type: 'edge', lens: { ...EDGE_LENS, z: -6, t1: 5.5, gap: 13, t2: 4.5, clearD: 52 }, bafID: 52, portD: 54 };
+export const EDGE14 = { ...C14, name: 'SCT 14" f/11 EdgeHD type', key: 'edge14', type: 'edge', lens: { ...EDGE_LENS, z: -10, t1: 7, gap: 18, t2: 6, clearD: 68, field: 26 }, bafID: 68, portD: 70 };
+export const ACF10 = {
+  ...C11, name: 'SCT 10" f/10 aplanatic (ACF type)', key: 'acf10', type: 'acf',
+  D: 254, F: 2500, f1: 508, b: 180, secGap: 14, obsD: 92, obsLen: 11, secD: 80, priD: 266, holeD: 60,
+  bafID: 48, bafOD: 54, bafZ: 160, bafZ2: -24, portD: 48, portZ: -52, secPivot: 13, corrT: 4.8,
+  secondaryScrews: { radius: 15, pitch: 0.794, angles: [90, -30, -150], labels: ['1', '2', '3'] },
+};
+export const ACF12 = {
+  ...C11, name: 'SCT 12" f/10 aplanatic (ACF type)', key: 'acf12', type: 'acf',
+  D: 304.8, F: 3048, f1: 609.6, b: 200, secGap: 16, obsD: 104, obsLen: 13, secD: 92, priD: 318, holeD: 70,
+  bafID: 56, bafOD: 62, bafZ: 185, bafZ2: -27, portD: 56, portZ: -58, secPivot: 15, corrT: 5.5,
+  secondaryScrews: { radius: 17, pitch: 0.794, angles: [90, -30, -150], labels: ['1', '2', '3'] },
+};
+export const ACF14 = { ...C14, name: 'SCT 14" f/10 aplanatic (ACF type)', key: 'acf14', type: 'acf', F: 3556, b: 220, obsD: 120 };
+
+/** Presets offered by the plugin (the study used c8, c11, acf8, edge8, edge11). */
+export const PRESETS = { c6: C6, c8: C8, c925: C925, c11: C11, c14: C14, edge8: EDGE8, edge925: EDGE925, edge11: EDGE11, edge14: EDGE14, acf8: ACF8, acf10: ACF10, acf12: ACF12, acf14: ACF14 };
+
 export const ZERO_STATE = {
   sTiltX: 0, sTiltY: 0,     // secondary rotation about x / y (rad), about its pivot (collimation screws)
   sDecX: 0, sDecY: 0,       // secondary decentre on the plate (mm)

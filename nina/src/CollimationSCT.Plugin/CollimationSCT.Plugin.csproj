@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>CollimationSCT.Plugin</RootNamespace>
+    <AssemblyName>CollimationSCT</AssemblyName>
+    <!-- Version is set by the release workflow from the git tag (vX.Y.Z -> -p:Version=X.Y.Z).
+         Title, description, company etc. live in Properties/AssemblyInfo.cs (read by NINA). -->
+    <Version Condition="'$(Version)' == ''">0.1.0</Version>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+    <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NINA.Plugin" Version="$(NinaPackageVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CollimationSCT.Core\CollimationSCT.Core.csproj" />
+  </ItemGroup>
+  <!-- Plugin folder for N.I.N.A.: only our own assemblies (NINA provides its own at runtime).
+       dist/SCT-Kollimation/ is created on every build; with -p:InstallToNina=true (Windows) the files
+       are also copied to %LOCALAPPDATA%\NINA\Plugins\3.0.0\SCT-Kollimation\ -->
+  <Target Name="PluginDist" AfterTargets="Build">
+    <ItemGroup>
+      <CnPluginFiles Include="$(OutDir)CollimationSCT.dll;$(OutDir)CollimationSCT.pdb;$(OutDir)CollimationSCT.Core.dll;$(OutDir)CollimationSCT.Core.pdb" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CnPluginFiles)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\dist\SCT-Kollimation\" SkipUnchangedFiles="true" />
+    <Copy Condition="'$(InstallToNina)' == 'true' And '$(OS)' == 'Windows_NT'" SourceFiles="@(CnPluginFiles)" DestinationFolder="$(LOCALAPPDATA)\NINA\Plugins\3.0.0\SCT-Kollimation\" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

@@ -332,6 +332,10 @@ The star has to sit within 0.2 mm (25 pixels at 7.5 µm) of the sensor centre, a
 7. **Tube currents** were not simulated here (the RC study found them harmless with both focus sides).
 
 
+## 8. The plugin
+
+The N.I.N.A. plugin built on this study is described in [nina/README.md](../nina/README.md). It follows section 6. For the plugin, `core/optics.js` gained presets for further tubes (`PRESETS`: C6, C9.25, C14, EdgeHD 9.25″ and 14″, ACF 10″, 12″, 14″), built like the study's tubes from the published aperture, focal length and obstruction with scaled mechanics. The C# port of the ray tracer, the field fits and the solver is checked against the JS code with `experiments/export_optics_fixtures.mjs` and `experiments/export_fixtures.mjs`. The coma error floor of the plugin (0.4 µm per component plus 4 % of the coma) comes from the image Monte Carlo of section 4.
+
 ## Reproducing
 
 | Script | Content |
