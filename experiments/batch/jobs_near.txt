@@ -1,0 +1,6 @@
+scope=c8 plan=both focus=locked near=2 budgets=30,60
+scope=c8 plan=plus focus=locked near=2 budgets=30,60
+scope=c8 plan=both focus=primary shift=20 near=2 budgets=30,60
+scope=edge8 plan=both focus=locked near=2 budgets=30,60
+scope=edge8 plan=plus focus=locked near=2 budgets=30,60
+scope=acf8 plan=both focus=locked near=2 budgets=30,60

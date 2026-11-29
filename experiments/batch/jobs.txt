@@ -1,0 +1,19 @@
+scope=c8 plan=both focus=locked
+scope=c8 plan=plus focus=locked
+scope=c8 plan=minus focus=locked
+scope=c8 plan=both focus=primary shift=0
+scope=c8 plan=both focus=primary shift=20
+scope=c8 plan=both focus=primary shift=60
+scope=c8 plan=plus focus=primary
+scope=edge8 plan=both focus=locked
+scope=edge8 plan=plus focus=locked
+scope=edge8 plan=both focus=primary shift=20
+scope=acf8 plan=both focus=locked
+scope=acf8 plan=plus focus=locked
+scope=c11 plan=both focus=locked
+scope=edge11 plan=both focus=locked
+scope=c8 plan=both focus=locked seeing=3.5 wind=5
+scope=edge8 plan=both focus=locked seeing=3.5 wind=5
+scope=c8 plan=both focus=locked defocus=4
+scope=edge8 plan=both focus=locked sensor=ff defocus=4.5
+scope=c8 plan=both focus=locked cen=2

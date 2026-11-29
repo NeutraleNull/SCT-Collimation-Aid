@@ -11,7 +11,7 @@ import { ScreenAtmosphere } from '../core/turbulence.js';
 import { jacobian, tolerances } from '../core/solver.js';
 import { writePNG, stretch, mosaic } from './lib/png.mjs';
 
-const size = 72;
+const size = 84;
 const tiles = [];
 const atmo = () => new ScreenAtmosphere({ seeing: 0.8, expTime: 2, steps: 16, layers: [{ h: 0, frac: 1, v: 3, dir: 0.4, delta: 0.02, fine: true }] }, 5);
 function row(sc, state) {

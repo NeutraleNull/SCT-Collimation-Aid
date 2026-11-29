@@ -7,6 +7,8 @@
 //   focus=locked (mirror locked, external focuser moves the camera, default) | primary (focusing
 //     moves the primary; shift=S: the mirror sits S arcsec of image shift apart on the two sides)
 //   cen=0.5: the central star lies up to this far (mm) from the sensor centre (centring error)
+//   near=2: start close to collimation: the secondary is first set to zero coma, then detuned by
+//     a random coma of 0..near tolerances (the final adjustment)
 // One JSON line per trial and time budget; summarise with budget_summary.mjs.
 import { SCTelescope, SCOPES } from '../core/optics.js';
 import { Renderer, makeStarField } from '../core/render.js';
@@ -52,6 +54,16 @@ for (let t = 0; t < trials; t++) {
     ...(sc.lens ? { lDecX: u(0.1), lDecY: u(0.1), lTiltX: u(1e-3), lTiltY: u(1e-3) } : {}),
     sTiltX: u(0.6e-3), sTiltY: u(0.6e-3), camTiltX: u(1.5e-3), camTiltY: u(1.5e-3), camDecX: u(0.5), camDecY: u(0.5),
   };
+  if (A.near) {
+    for (let it = 0; it < 2; it++) {
+      const t = new SCTelescope(sc, mis).truth();
+      const e = estimate(Jsec, { coma: t.coma, eComa: [1e-4, 1e-4] }).est;
+      mis.sTiltX -= e.sTiltX; mis.sTiltY -= e.sTiltY;
+    }
+    const c = rng.uniform(0, +A.near) * tol.coma, a = rng.uniform(0, 2 * Math.PI);
+    const e = estimate(Jsec, { coma: [c * Math.cos(a), c * Math.sin(a)].map((v, i) => v + Jsec.ref.coma[i]), eComa: [1e-4, 1e-4] }).est;
+    mis.sTiltX += e.sTiltX; mis.sTiltY += e.sTiltY;
+  }
   const base = new SCTelescope(sc, mis);
   const t0 = base.truth();
   const focus0 = t0.focus0;
@@ -103,7 +115,7 @@ for (let t = 0; t < trials; t++) {
       if (m) {
         const qm = (k) => { const v = qual.map((x) => x[k]).filter(Number.isFinite).sort((a, b) => a - b); return v[v.length >> 1]; };
         console.log(JSON.stringify({
-          scope: key, sensor: A.sensor ?? 'apsc', plan, focus: focusMode, shift, defocus, exp, seeing: +(A.seeing ?? 2), wind, cen,
+          scope: key, sensor: A.sensor ?? 'apsc', near: +(A.near ?? 0), plan, focus: focusMode, shift, defocus, exp, seeing: +(A.seeing ?? 2), wind, cen,
           trial: t, seed, budget: budgets[bi], frames: fid, nSamples: samples.length,
           errComa: d2(m.coma, truth.coma) * 1e3, errComaTol: d2(m.coma, truth.coma) / tol.coma,
           eComa: Math.hypot(...m.eComa) * 1e3,

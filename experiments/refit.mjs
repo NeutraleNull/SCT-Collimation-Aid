@@ -10,7 +10,9 @@ import { makeModel, measureField } from '../core/measure.js';
 
 const files = process.argv.slice(2).filter((a) => !a.includes('='));
 const A = Object.fromEntries(process.argv.slice(2).filter((a) => a.includes('=')).map((a) => a.split('=')));
-const rows = files.flatMap((f) => readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)))
+// group by the file name without the seed (it carries the conditions: seeing, sensor, ...)
+const cond = (f) => f.split('/').pop().replace(/_s\d+\.jsonl$/, '').replace(/scope-/, '').replace(/_/g, ' ');
+const rows = files.flatMap((f) => readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((l) => ({ ...JSON.parse(l), cond: cond(f) })))
   .filter((r) => !A.budget || r.budget === +A.budget);
 const models = new Map();
 const groups = new Map();
@@ -18,7 +20,7 @@ const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 for (const r of rows) {
   if (!models.has(r.scope)) models.set(r.scope, makeModel(SCOPES[r.scope]));
   const model = models.get(r.scope), tol = model.tol.coma;
-  const k = `${r.scope} ${r.plan} ${r.focus}${r.shift ? ' shift ' + r.shift : ''} ±${r.defocus} | ${r.budget}`;
+  const k = `${r.cond} | ${r.budget}`;
   if (!groups.has(k)) groups.set(k, { lin: [], quad: [], sLin: [0, 0], sQuad: [0, 0], plus: [], minus: [], plusCal: [], minusCal: [] });
   const g = groups.get(k);
   for (const [name, quad] of [['lin', false], ['quad', true]]) {
