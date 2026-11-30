@@ -4,7 +4,8 @@
 // with one JSON line on stdout.
 //   {"cmd":"init", "scope": ScopeConfig (C# names), "session": {target, turnMode, tightenTowardsSky, sidesKnown,
 //     seeing, designSeeing, window, reducerFactor}}
-//   {"cmd":"frame", "w", "h", "focus" (mm, as the plugin is told), "exp" (s), "n"} + pixels -> donuts, stability
+//   {"cmd":"frame", "w", "h", "focus" (mm, as the plugin is told), "exp" (s), "n", "time" (s, optional), "f32" (optional:
+//     the pixels as float32)} + pixels -> donuts, stability, drift
 //   {"cmd":"result"} -> the last SessionResult      {"cmd":"reset"} -> empty window      {"cmd":"quit"}
 using System.Text;
 using System.Text.Json;
@@ -85,18 +86,25 @@ while (true) {
             }
             case "frame": {
                 int w = (int)msg["w"], h = (int)msg["h"], n = (int)msg["n"];
-                if (raw.Length < 2 * n) raw = new byte[2 * n];
-                ReadExactly(raw, 2 * n);
+                bool f32 = msg["f32"] is JsonNode fn && (bool)fn;
+                int bytes = (f32 ? 4 : 2) * n;
+                if (raw.Length < bytes) raw = new byte[bytes];
+                ReadExactly(raw, bytes);
                 if (data.Length != n) data = new float[n];
-                for (int i = 0; i < n; i++) data[i] = raw[2 * i] | (raw[2 * i + 1] << 8);
-                last = session.AddFrame(data, w, h, (double)msg["focus"], (double)msg["exp"]);
+                if (f32) Buffer.BlockCopy(raw, 0, data, 0, bytes);
+                else for (int i = 0; i < n; i++) data[i] = raw[2 * i] | (raw[2 * i + 1] << 8);
+                double? time = msg["time"] is JsonNode tn ? (double)tn : null;
+                last = session.AddFrame(data, w, h, (double)msg["focus"], (double)msg["exp"], time);
                 // the assistant's defocus advice, as the automatic workflow of the plugin applies it (CollimationVM)
                 var ft = last.TipsFor("en").FirstOrDefault(t => t.Id is "focus.tooSmall" or "focus.overlap" or "focus.tooLarge" && t.Action?.DefocusMM is double);
                 Reply(new { ok = true, donuts = last.Stats.Used, window = last.WindowFrames, stability = last.Stability?.State, reset = last.Stability?.Reset ?? false, mode = last.MeasMode,
-                            defocusAdvice = ft?.Action?.DefocusMM, medR = last.Stats.MedR });
+                            defocusAdvice = ft?.Action?.DefocusMM, medR = last.Stats.MedR, reason = last.Stability?.Reason,
+                            accept = last.Stability?.Accept ?? false, shift = last.Stability?.ShiftArcsec, smear = last.Stats.EdgeSmear,
+                            drift = last.Stability?.DriftArcsecPerFrame ?? 0 });
                 break;
             }
             case "reset": session.Reset(); last = null; Reply(new { ok = true }); break;
+            case "restart": session.Restart(); last = null; Reply(new { ok = true }); break;
             case "result": {
                 var r = last;
                 if (r == null) { Reply(new { ok = false }); break; }

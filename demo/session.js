@@ -151,19 +151,22 @@ export class CollimationSession {
     this.model = { ...this.model, sc: { ...this.model.sc, secondaryScrews: sc.secondaryScrews, tilterScrews: sc.tilterScrews } };
   }
 
-  /** Forget the frames (new measurement window); withStability: the shake-protection history too. */
+  /** Forget the frames (new measurement window); withStability: the shake-protection history too (a new measurement),
+   *  'refs': only its references, keeping the learnt drift of the mount (the user turned a screw). */
   reset(withStability = false) {
     this.frames = [];
     this.sidePoints = { 1: null, '-1': null };
     this.sideShiftPx = null;
-    if (withStability) this.stability.reset();
+    if (withStability === 'refs') this.stability.restart();
+    else if (withStability) this.stability.reset();
   }
 
   /** Frames of the window on one focus side (sgn = +1 / -1) that carry samples. */
   count(sgn) { return this.frames.filter((f) => f.samples.length && Math.sign(f.focus) === sgn).length; }
 
   /**
-   * Add one analysed frame. info: {id, focus (mm, + = extrafocal), exp (s), pixMM}
+   * Add one analysed frame. info: {id, focus (mm, + = extrafocal), exp (s), pixMM, time (s, start of the exposure, for the
+   * shake protection's drift limit; optional)}
    * Returns the result of the window (meas null while there are too few donuts).
    */
   addFrame(an, info) {
@@ -172,7 +175,7 @@ export class CollimationSession {
     const asp = 206265 * info.pixMM / sc.F;
     // shake protection: drop frames while the telescope moves; restart when the field jumped
     const points = framePoints(an);
-    const stab = this.stability.update({ focus: info.focus, points, smear: an.stats.edgeSmear, arcsecPerPx: asp });
+    const stab = this.stability.update({ focus: info.focus, points, smear: an.stats.edgeSmear, arcsecPerPx: asp, time: info.time });
     if (stab.reset) this.reset();
     const samples = nearFocus || !stab.accept ? [] : donutSamples(an, { id: info.id, focus: info.focus }, { pixMM: info.pixMM });
     if (stab.accept) {

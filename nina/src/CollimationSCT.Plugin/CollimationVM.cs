@@ -508,7 +508,8 @@ public class CollimationVM : DockableVM {
                     focusMM = Settings.ManualDefocusMM;
                 }
                 CurrentFocusMM = focusMM;
-                if (_resetRequested) { _resetRequested = false; _session?.Reset(); }
+                // "Turned": a new window and new references; the mount's drift learnt so far stays
+                if (_resetRequested) { _resetRequested = false; _session?.Restart(); }
                 if (_focusDirChanged) {
                     // the focuser direction setting changed: the frames so far carry the old sides
                     _focusDirChanged = false;
@@ -522,6 +523,7 @@ public class CollimationVM : DockableVM {
                 var seq = new CaptureSequence(expS, CaptureSequence.ImageTypes.SNAPSHOT, null, new BinningMode(bin, bin), 1);
                 var fNow = focusMM;
                 SetStatus(l => Strings.F(l, "stExposing", expS.ToString("0.#", Strings.CultureOf(l)), Fmt(fNow, l)));
+                double captureS = _clock.Elapsed.TotalSeconds;
                 var exposure = await _imaging.CaptureImage(seq, ct, progress, "SCT-Kollimation");
                 var image = await exposure.ToImageData(progress, ct);
                 if (Settings.ShowFramesInNina) ShowInNina(image, ct);
@@ -567,7 +569,7 @@ public class CollimationVM : DockableVM {
                 var session = _session;
                 SessionResult res;
                 try {
-                    res = await Task.Run(() => session.AddFrame(data, w, h, focusMM, expS), ct);
+                    res = await Task.Run(() => session.AddFrame(data, w, h, focusMM, expS, captureS), ct);
                     _frameErrors = 0;
                 } catch (Exception ex) when (ex is not OperationCanceledException) {
                     // one bad frame must not end the measurement; the same error on every frame does
@@ -641,6 +643,8 @@ public class CollimationVM : DockableVM {
     }
 
     float[] _frameBuf;
+    /// <summary>Steady clock for the frame times (the shake protection's drift limit needs the real frame interval).</summary>
+    readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
     int _frameErrors;
     const int MaxFrameErrors = 5;
 

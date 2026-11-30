@@ -245,7 +245,7 @@ export class SimEngine {
     if (cfg.resetMeasurement) { this.reset(true); this.reached = false; }
     // "turned" (plugin button): a small turn or a tilter turn does not move the star field enough for
     // the shake protection; the user restarts the measurement window
-    if (cfg.turned) this.reset(true);
+    if (cfg.turned) this.reset('refs');
   }
 
   // Turn one screw by `deg` degrees (positive = tighten, clockwise: the secondary moves towards the
@@ -316,7 +316,7 @@ export class SimEngine {
     // scintillation averages to ~2 % in 2 s: left out of the measurement frames for speed
     const fr = r.render(this.stars, this.atm, { seed: 1000 + this.frameNo, expTime: this.exp, focusMode: Math.abs(focus) < 0.1, scintillation: false });
     const an = analyseFrame(fr);
-    const res = this.session.addFrame(an, { id: this.frameNo, focus, exp: this.exp, pixMM: r.scope.pixMM });
+    const res = this.session.addFrame(an, { id: this.frameNo, focus, exp: this.exp, pixMM: r.scope.pixMM, time: this.atm.t });
     this.workflow.update(this.session, res, focus);
     this.frameNo++;
     const { measMode, meas, est, advice, nearFocus, stability: stab, tol } = res;

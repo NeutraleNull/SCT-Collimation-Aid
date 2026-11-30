@@ -163,8 +163,12 @@ public sealed class CollimationSession {
     /// setting changed. The window keeps its frames; clear it too when they carry the old sides.</summary>
     public void ResetFocusSign() { FocusSign = 1; }
 
-    /// <summary>Forget all frames and the shake-protection history, e.g. after the user turned a screw.</summary>
+    /// <summary>Forget all frames and the whole shake-protection history (a new measurement).</summary>
     public void Reset() { ClearWindow(); Stability.Reset(); }
+
+    /// <summary>The user turned a screw: forget the frames and the shake protection's references, keep the learnt drift of
+    /// the mount.</summary>
+    public void Restart() { ClearWindow(); Stability.Restart(); }
 
     /// <summary>Forget the frames only (new measurement window, e.g. phase 1 restarted).</summary>
     public void ClearWindow() { _frames.Clear(); _sidePoints[0] = _sidePoints[1] = null; _sideShift = null; }
@@ -181,7 +185,9 @@ public sealed class CollimationSession {
 
     /// <param name="focusMM">focus of this frame (mm, + = extrafocal) as the caller sees it (with
     /// <see cref="SidesKnown"/> false only its size is used)</param>
-    public SessionResult AddFrame(float[] data, int width, int height, double focusMM, double exposureS) {
+    /// <param name="timeS">start of the exposure (s, any steady clock), for the shake protection's drift limit; null: the
+    /// frames are taken as <see cref="StabilityOptions.FrameSeconds"/> apart</param>
+    public SessionResult AddFrame(float[] data, int width, int height, double focusMM, double exposureS, double? timeS = null) {
         bool nearFocus = Math.Abs(focusMM) < NearFocusMM;
         var an = DonutAnalyzer.AnalyseFrame(data, width, height, buffers: _buffers);
         double fc = SidesKnown ? focusMM : Math.Abs(focusMM);
@@ -190,7 +196,7 @@ public sealed class CollimationSession {
         // shake protection: drop frames while the telescope moves; restart when the field jumped. Keyed by the
         // caller's focus: it does not change when FocusSign flips.
         var points = FieldShift.FramePoints(an);
-        var stab = Stability.Update(new StabilityFrame(fc, points, an.Stats.EdgeSmear, ArcsecPerPx));
+        var stab = Stability.Update(new StabilityFrame(fc, points, an.Stats.EdgeSmear, ArcsecPerPx) { Time = timeS ?? double.NaN });
         if (stab.Reset) ClearWindow();
         double f = fc * FocusSign;
         var samples = nearFocus || !stab.Accept ? new List<DonutSample>() : FieldFit.DonutSamples(an, _frameNo, f, PixMM);
