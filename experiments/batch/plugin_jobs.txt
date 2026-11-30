@@ -1,0 +1,31 @@
+scope=c6
+scope=c8
+scope=c925
+scope=c11
+scope=c14
+scope=edge8
+scope=edge925
+scope=edge11
+scope=edge14
+scope=acf8
+scope=acf10
+scope=acf12
+scope=acf14
+scope=c8 plan=plus
+scope=edge8 plan=plus
+scope=acf8 plan=plus
+scope=c8 reversed=1
+scope=edge8 reversed=1
+scope=acf8 reversed=1
+scope=c11 reversed=1
+scope=c8 nofocuser=1
+scope=edge8 nofocuser=1
+scope=c8 focus=primary shift=60
+scope=c8 focus=primary shift=20
+scope=c8 tilter=1
+scope=edge8 tilter=1
+scope=c8 tightenOnly=1
+scope=c8 defocus=4
+scope=edge8 defocus=4
+scope=c8 seeing=3.5 wind=5
+scope=edge8 seeing=3.5 wind=5
