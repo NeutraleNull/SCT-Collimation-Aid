@@ -74,6 +74,11 @@ export const SCENARIOS = {
   wolke: { label: 'cloud: 12 s at 10 % light', ev: () => ({ clouds: [{ t: 0, dur: 12, flux: 0.1 }] }) },
   drift_gefummel: { label: 'drift 0.5″/s + PE ±20″ + fumbling', ev: () => ({ drift: 0.5, pe: { amp: 20, period: 288 }, turns: fumble, hands: [{ t: 0, dur: 14, amp: 12 }], pushes: [{ t: 14, amp: 4 }] }) },
   drift_langsam: { label: 'drift 0.5″/s + secondary 3° slowly', ev: () => ({ ...slow3, drift: 0.5 }) },
+  // "Turned" pressed (press: s after the first event): after a slow turn, after a small quick one
+  langsam_gedreht: { label: 'secondary 3° slowly (40 s), then "Turned"', ev: () => ({ ...slow3, press: 41 }) },
+  drift_langsam_gedreht: { label: 'drift 0.5″/s + secondary 3° slowly, then "Turned"', ev: () => ({ ...slow3, drift: 0.5, press: 41 }) },
+  drift_klein_gedreht: { label: 'drift 0.5″/s + secondary 0.3°, then "Turned"', ev: () => ({ drift: 0.5, turns: [{ t: 0, dur: 1, i: 1, deg: 0.3 }], hands: [{ t: 0, dur: 1.5, amp: 3 }], press: 2 }) },
+  pe_fein_gedreht: { label: 'PE ±20″ + secondary 1° in 1 s, then "Turned"', ev: () => ({ drift: 0.1, pe: { amp: 20, period: 288 }, turns: [{ t: 0, dur: 1, i: 0, deg: 1 }], hands: [{ t: 0, dur: 1.5, amp: 6 }], press: 3 }) },
   spiegelshift: { label: 'primary focus: 60″ between the sides, 1″ scatter, secondary 3° in 2 s', auto: true, ev: () => ({
     mirror: { shift: 60, scatter: 1 }, turns: [{ t: 0, dur: 2, i: 0, deg: 3 }], hands: [{ t: 0, dur: 3, amp: 8 }] }) },
 };
@@ -92,6 +97,7 @@ class Hands {
     const ends = [...this.turns.map((x) => x.t + x.dur), ...this.slips.map((x) => x.t), ...this.hands.map((x) => x.t + x.dur),
       ...this.seeingEv.map((x) => x.t + x.dur), ...this.clouds.map((x) => x.t + x.dur), T0 + shift + (ev.end ?? 0)];
     this.firstEvent = T0 + shift;
+    this.press = ev.press !== undefined ? T0 + shift + ev.press : null; // "Turned" pressed
     this.lastEvent = Math.max(T0 + shift, ...ends);
     this.tEnd = this.lastEvent + TAIL;
     this._mirrorModel();
@@ -185,6 +191,7 @@ class CsCore {
     if (pixels) this.p.stdin.write(Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength));
     return new Promise((res) => this.wait.push(res));
   }
+  restart() { return this.send({ cmd: 'restart' }); }
   frame(fr, focus, time) { return this.send({ cmd: 'frame', w: fr.W, h: fr.H, focus, exp: EXP, n: fr.W * fr.H, time, f32: true }, fr.data); }
   async close() { await this.send({ cmd: 'quit' }); this.p.stdin.end(); }
 }
@@ -212,6 +219,7 @@ export async function run(name, wf, seed, { cs = true, oldMonitor = null, monito
   const old = oldMonitor ? new oldMonitor() : null;
   const asp = 206265 * tel0.pixMM / sc.F;
   const rend = new Map(), frameComa = new Map(), rows = [];
+  let pressed = false;
   for (let k = 0; ; k++) {
     const side = wf === 'auto' ? (k % 2 === 0 ? 1 : -1) : 1, focus = side * D;
     H.sideOffset = ev.mirror ? [(side * ev.mirror.shift / 2 + rng.gauss() * ev.mirror.scatter) * ARC, 0] : [0, 0];
@@ -230,6 +238,9 @@ export async function run(name, wf, seed, { cs = true, oldMonitor = null, monito
     const now = comaOf(st);
     frameComa.set(k, now);
     const an = analyseFrame(fr);
+    if (H.press !== null && !pressed && atm.t >= H.press) { // "Turned": JS session, old monitor and C# core alike
+      pressed = true; session.reset('refs'); old?.restart?.(); if (core) await core.restart();
+    }
     const window0 = session.frames.map((f) => f.id);
     const m = session.addFrame(an, { id: k, focus, exp: EXP, pixMM: tel0.pixMM, time: atm.t });
     const o = old ? old.update({ focus, points: framePoints(an), smear: an.stats.edgeSmear, arcsecPerPx: asp, time: atm.t }) : null;
@@ -246,7 +257,7 @@ export async function run(name, wf, seed, { cs = true, oldMonitor = null, monito
     });
   }
   if (core) await core.close();
-  return { name, wf, seed, tol: tol.coma, firstEvent: H.firstEvent, lastEvent: H.lastEvent, rows };
+  return { name, wf, seed, tol: tol.coma, firstEvent: H.firstEvent, lastEvent: H.lastEvent, press: H.press, rows };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {

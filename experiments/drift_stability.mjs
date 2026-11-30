@@ -13,17 +13,18 @@
 // SCT cases: focusing with the primary (the image sits S apart on the two focus sides, and each refocus puts the
 // primary back with a scatter; each side is always approached from the same direction), and mirror flop (the primary
 // tips when the tube's altitude changes: a slow creep, or a sudden step).
-// "Turned" button: press = {t, mode: 'restart' (keeps the learnt drift) | 'reset' (forgets it)}; counted are the frames
-// dropped in the 60 s after the press (droppedAfterPressPct).
+// "Turned" button: press = {t, mode: 'restart' (keeps the learnt drift as the start value and learns it anew) | 'reset'
+// (forgets it)}; counted are the frames dropped in the 60 s after the press (droppedAfterPressPct). A quick small turn
+// (touch) is pressed when its wobble is over.
 // Usage: node experiments/drift_stability.mjs [monitor=demo/stability.js] [cadence=3.5] [accel=0.0245 (maxDriftAccel, "/s^2)]
-//        [hand=2: wobble (") of the hand while it turns a screw slowly; 0 = none]
+//        [hand=2: wobble (") of the hand while it turns a screw slowly; 0 = none] [seeds=5]
 import { RNG } from '../core/random.js';
 
 const ARGS = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
 const { StabilityMonitor } = await import(new URL(ARGS.monitor ? `file://${ARGS.monitor.startsWith('/') ? '' : process.cwd() + '/'}${ARGS.monitor}` : '../demo/stability.js', import.meta.url));
 const ASP = 206265 * 0.00752 / 2032; // "/px: 3.76 um pixels, binning 2, 2032 mm
 const W = 3124, H = 2088, DT = +(ARGS.cadence ?? 3.5), EXP = DT - 1.5, MIN = 10, DEG = 6.5; // " per degree of a screw
-const HAND = +(ARGS.hand ?? 0);
+const HAND = +(ARGS.hand ?? 0), SEEDS = +(ARGS.seeds ?? 5);
 const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 function run({ drift = 0, peAmp = 0, pePeriod = 288, auto = true, touch = null, ramp = null, mirror = null, flop = null, press = null, seed = 1 }) {
   const rng = new RNG(seed);
@@ -92,14 +93,19 @@ const scen = [
     { name: `drift 0.75"/s, "Turned" (${mode})`, drift: 0.75, press: { t: 200, mode } },
     { name: `PE ±20"/288 s, "Turned" (${mode})`, drift: 0.1, peAmp: 20, pePeriod: 288, press: { t: 200, mode } },
     { name: `drift 0.5"/s + slow 3°, then "Turned" (${mode})`, drift: 0.5, ramp: { t: 200, dur: 40, offset: 3 * DEG }, press: { t: 244, mode } },
+    // a small quick turn (below the jump threshold or just above it), pressed when the wobble is over
+    { name: `secondary 0.5° (3.3"), then "Turned" (${mode})`, touch: { t: 200, offset: 0.5 * DEG }, press: { t: 200 + 2 * DT, mode } },
+    { name: `drift 0.5"/s + secondary 0.5°, then "Turned" (${mode})`, drift: 0.5, touch: { t: 200, offset: 0.5 * DEG }, press: { t: 200 + 2 * DT, mode } },
+    { name: `drift 0.75"/s + secondary 1°, then "Turned" (${mode})`, drift: 0.75, touch: { t: 200, offset: DEG }, press: { t: 200 + 2 * DT, mode } },
+    { name: `PE ±20"/288 s + secondary 1°, then "Turned" (${mode})`, drift: 0.1, peAmp: 20, pePeriod: 288, touch: { t: 200, offset: DEG }, press: { t: 200 + 2 * DT, mode } },
   ]),
 ];
 for (const s of scen) for (const auto of [true, false]) {
   if (s.mirror && !auto) continue; // the sides alternate only in the automatic workflow
   let d = 0, r = 0, f = 0, seen = 0, fseen = 0, ap = 0, dap = 0;
-  for (let seed = 1; seed <= 5; seed++) { const x = run({ ...s, auto, seed }); d += x.dropped; r += x.resets; f += x.frames; seen += x.rampSeen ? 1 : 0; fseen += x.flopSeen ? 1 : 0; ap += x.afterPress; dap += x.droppedAfterPress; }
-  rows.push({ scenario: s.name, workflow: auto ? 'auto' : 'manual', droppedPct: +(100 * d / f).toFixed(1), restartsPer10min: +(r / 5).toFixed(1),
-    ...(s.ramp ? { seen: `${seen}/5` } : s.flop?.step ? { seen: `${fseen}/5` } : {}),
+  for (let seed = 1; seed <= SEEDS; seed++) { const x = run({ ...s, auto, seed }); d += x.dropped; r += x.resets; f += x.frames; seen += x.rampSeen ? 1 : 0; fseen += x.flopSeen ? 1 : 0; ap += x.afterPress; dap += x.droppedAfterPress; }
+  rows.push({ scenario: s.name, workflow: auto ? 'auto' : 'manual', droppedPct: +(100 * d / f).toFixed(1), restartsPer10min: +(r / SEEDS).toFixed(1),
+    ...(s.ramp ? { seen: `${seen}/${SEEDS}` } : s.flop?.step ? { seen: `${fseen}/${SEEDS}` } : {}),
     ...(s.press ? { droppedAfterPressPct: +(100 * dap / ap).toFixed(1) } : {}) });
 }
 if (ARGS.json) console.log(JSON.stringify(rows)); else console.table(rows);

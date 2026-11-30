@@ -152,7 +152,7 @@ export class CollimationSession {
   }
 
   /** Forget the frames (new measurement window); withStability: the shake-protection history too (a new measurement),
-   *  'refs': only its references, keeping the learnt drift of the mount (the user turned a screw). */
+   *  'refs': only its references, keeping the learnt drift of the mount as the start value (the user turned a screw). */
   reset(withStability = false) {
     this.frames = [];
     this.sidePoints = { 1: null, '-1': null };

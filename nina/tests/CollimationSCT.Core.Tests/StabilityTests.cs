@@ -301,6 +301,51 @@ public class StabilityTests {
         Assert.All(r, x => Assert.True(x.Accept));
     }
 
+    /// <summary>"Turned" (Restart) at 8 s per frame in the automatic workflow: a drift of 0.5"/s goes on after the press
+    /// and no frame is dropped. Reset forgets it, and frames are dropped until it is learnt again (as in the Newton
+    /// plugin).</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RestartKeepsTheLearntDrift(bool restart) {
+        var m = new StabilityMonitor();
+        var f = Field();
+        int dropped = 0;
+        for (int i = 0; i < 40; i++) {
+            double t = 8.0 * i;
+            if (i == 25) { if (restart) m.Restart(); else m.Reset(); }
+            var r = m.Update(Frame(Moved(f, 0.5 * t * 0.8 / Asp, 0.5 * t * 0.6 / Asp, i), focus: i % 2 == 0 ? 1.5 : -1.5) with { Time = t });
+            Assert.False(r.Reset);
+            if (i >= 25 && !r.Accept) dropped++;
+        }
+        if (restart) Assert.Equal(0, dropped);
+        else Assert.True(dropped >= 2, $"{dropped} frames dropped after Reset");
+    }
+
+    /// <summary>A drift learnt before the press can be wrong: a slow, even secondary turn taken for drift, which has ended.
+    /// After Restart a shift that fits no drift at all counts as steady until three new samples are in, so nothing is
+    /// dropped and the drift is learnt anew. Without that the old 0.8"/s (5.6" between frames of one focus at 3.5 s) made
+    /// every frame "moving" until the acceleration limit had worn it down.</summary>
+    [Theory]
+    [InlineData(3.5)]
+    [InlineData(8.0)]
+    public void RestartForgetsADriftThatHasStopped(double dt) {
+        var m = new StabilityMonitor();
+        var f = Field();
+        double x = 0;
+        int dropped = 0;
+        StabilityResult r = null;
+        for (int i = 0; i < 40; i++) {
+            double t = dt * i;
+            if (i < 20) x = 0.8 * t; // the field moves at 0.8"/s until frame 20, then stands still
+            if (i == 20) m.Restart();
+            r = m.Update(Frame(Moved(f, x / Asp, 0, i), focus: i % 2 == 0 ? 1.5 : -1.5) with { Time = t });
+            if (i >= 20) { Assert.False(r.Reset); if (!r.Accept) dropped++; }
+        }
+        Assert.Equal(0, dropped);
+        Assert.True(r.DriftArcsecPerFrame < 0.3, $"drift {r.DriftArcsecPerFrame:0.00}\" per frame");
+    }
+
     /// <summary>SCT focused with the primary in the automatic workflow: the image sits 60" apart on the two focus sides, and
     /// every refocus puts the primary back with a scatter of 0.5" rms (each side is always approached from the same
     /// direction). The sides are compared only with themselves, so neither the offset nor the scatter drops a frame or
