@@ -13,7 +13,8 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyMetadata("MinimumApplicationVersion", "3.2.0.9001")]
 [assembly: AssemblyMetadata("License", "GPL-3.0")]
 [assembly: AssemblyMetadata("LicenseURL", "https://www.gnu.org/licenses/gpl-3.0.html")]
-// Repository / Homepage: set once the project has a public repository
+[assembly: AssemblyMetadata("Repository", "https://github.com/NeutraleNull/SCT-Collimation-Aid")]
+[assembly: AssemblyMetadata("Homepage", "https://neutralenull.github.io/SCT-Collimation-Aid/")]
 [assembly: AssemblyMetadata("Tags", "Collimation,Schmidt-Cassegrain,SCT,EdgeHD,ACF,Kollimation,Donut,Coma")]
 // Shown in N.I.N.A.'s plugin list (markdown); English for the international audience, the panel itself is English or German.
 [assembly: AssemblyMetadata("LongDescription", @"Measures from inside- and/or outside-focus donuts across the whole field of a Schmidt-Cassegrain telescope (classic SCT, Meade ACF, Celestron EdgeHD):

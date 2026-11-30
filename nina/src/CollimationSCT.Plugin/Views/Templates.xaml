@@ -121,6 +121,8 @@
                             ToolTip="{Binding Texts[remeasureTip]}" Visibility="{Binding AutoSelected, Converter={StaticResource CnBoolVis}}" />
                     <Button Content="{Binding Texts[otherSide]}" Command="{Binding FlipCommand}" Height="28" Padding="8,0" Margin="0,0,4,4"
                             ToolTip="{Binding Texts[otherSideTip]}" Visibility="{Binding FlipVisible, Converter={StaticResource CnBoolVis}}" />
+                    <Button Content="{Binding Texts[turned]}" Command="{Binding ResetCommand}" Height="28" Padding="8,0" Margin="0,0,4,4"
+                            ToolTip="{Binding Texts[turnedTip]}" Visibility="{Binding IsRunning, Converter={StaticResource CnBoolVis}}" />
                     <StackPanel Orientation="Horizontal" Margin="8,0,12,4">
                         <TextBlock Text="{Binding Texts[defocus]}" VerticalAlignment="Center" Margin="0,0,4,0" />
                         <TextBox Text="{Binding Settings.DefocusMM, UpdateSourceTrigger=LostFocus}" Width="40" VerticalAlignment="Center" />
@@ -268,7 +270,7 @@
                         <TextBlock Text="{Binding Texts[assistant]}" FontWeight="SemiBold" Margin="0,4,0,2" />
                         <ItemsControl ItemsSource="{Binding Tips}" ItemTemplate="{StaticResource CnTipRow}" Margin="0,0,0,4" />
                         <TextBlock Foreground="{StaticResource CnMute}" TextWrapping="Wrap" FontSize="11" Text="{Binding Texts[plateHint]}" />
-                        <TextBlock Foreground="{StaticResource CnMute}" TextWrapping="Wrap" FontSize="11" Text="{Binding Texts[footer]}" />
+                        <TextBlock Foreground="{StaticResource CnMute}" TextWrapping="Wrap" FontSize="11" Text="{Binding FooterText}" />
                     </StackPanel>
                 </Expander>
             </StackPanel>

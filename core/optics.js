@@ -185,7 +185,8 @@ export const C8 = {
   portD: 42, portZ: -45, // rear opening (visual back thread)
   secPivot: 12,         // the secondary tilts about this point above (sky side of) its vertex
   priPivot: 0,          // primary tilt pivot below its vertex (0 = vertex)
-  secondaryScrews: { radius: 13, pitch: 0.794, angles: [90, -30, -150], labels: ['1', '2', '3'] },
+  // Celestron: M3 x 0.5 collimation screws on current tubes (celestron.com knowledge base)
+  secondaryScrews: { radius: 13, pitch: 0.5, angles: [90, -30, -150], labels: ['1', '2', '3'] },
 };
 
 export const C11 = {
@@ -194,12 +195,13 @@ export const C11 = {
   secGap: 15, obsD: 95.3, obsLen: 12, secD: 84, priD: 292, holeD: 64,
   bafID: 52, bafOD: 58, bafZ: 170, bafZ2: -25, portD: 52, portZ: -55,
   secPivot: 14, priPivot: 0, corrT: 5.0,
-  secondaryScrews: { radius: 16, pitch: 0.794, angles: [90, -30, -150], labels: ['1', '2', '3'] },
+  secondaryScrews: { radius: 16, pitch: 0.5, angles: [90, -30, -150], labels: ['1', '2', '3'] },
 };
 
 // Aplanatic SCT (Meade ACF type): same tube as the C8, conic secondary and plate solved for zero
 // spherical aberration and zero coma
-export const ACF8 = { ...C8, name: 'SCT 8" f/10 aplanatic (ACF type)', key: 'acf8', type: 'acf' };
+// Meade: 32 threads per inch assumed for the secondary screws (not verified)
+export const ACF8 = { ...C8, name: 'SCT 8" f/10 aplanatic (ACF type)', key: 'acf8', type: 'acf', secondaryScrews: { ...C8.secondaryScrews, pitch: 0.794 } };
 
 // SCT with a two-lens corrector in the baffle (EdgeHD type): spherical mirrors, plate and lenses
 // solved for a flat, coma-free field of 42 mm. The lens group is fixed to the baffle tube.
@@ -221,19 +223,19 @@ export const C6 = {
   ...C8, name: 'SCT 6" f/10 (classic)', key: 'c6',
   D: 152.4, F: 1500, f1: 304.8, b: 140, secGap: 10, obsD: 57, obsLen: 8, secD: 50, priD: 162, holeD: 40,
   bafID: 32, bafOD: 37, bafZ: 90, bafZ2: -16, portD: 38, portZ: -40, secPivot: 10, corrT: 3.5,
-  secondaryScrews: { radius: 11, pitch: 0.794, angles: [90, -30, -150], labels: ['1', '2', '3'] },
+  secondaryScrews: { radius: 11, pitch: 0.5, angles: [90, -30, -150], labels: ['1', '2', '3'] },
 };
 export const C925 = {
   ...C8, name: 'SCT 9.25" f/10 (classic)', key: 'c925',
   D: 235, F: 2350, f1: 587.5, b: 175, secGap: 14, obsD: 85, obsLen: 11, secD: 76, priD: 247, holeD: 56,
   bafID: 46, bafOD: 52, bafZ: 150, bafZ2: -22, portD: 46, portZ: -50, secPivot: 13, corrT: 4.5,
-  secondaryScrews: { radius: 15, pitch: 0.794, angles: [90, -30, -150], labels: ['1', '2', '3'] },
+  secondaryScrews: { radius: 15, pitch: 0.5, angles: [90, -30, -150], labels: ['1', '2', '3'] },
 };
 export const C14 = {
   ...C11, name: 'SCT 14" f/11 (classic)', key: 'c14',
   D: 355.6, F: 3910, f1: 711.2, b: 230, secGap: 18, obsD: 114, obsLen: 14, secD: 104, priD: 370, holeD: 80,
   bafID: 64, bafOD: 72, bafZ: 210, bafZ2: -30, portD: 64, portZ: -65, secPivot: 16, corrT: 6.0,
-  secondaryScrews: { radius: 19, pitch: 0.794, angles: [90, -30, -150], labels: ['1', '2', '3'] },
+  secondaryScrews: { radius: 19, pitch: 0.5, angles: [90, -30, -150], labels: ['1', '2', '3'] },
 };
 export const EDGE925 = { ...C925, name: 'SCT 9.25" f/10 EdgeHD type', key: 'edge925', type: 'edge', lens: { ...EDGE_LENS, z: -6, t1: 5.5, gap: 13, t2: 4.5, clearD: 52 }, bafID: 52, portD: 54 };
 export const EDGE14 = { ...C14, name: 'SCT 14" f/11 EdgeHD type', key: 'edge14', type: 'edge', lens: { ...EDGE_LENS, z: -10, t1: 7, gap: 18, t2: 6, clearD: 68, field: 26 }, bafID: 68, portD: 70 };
@@ -249,7 +251,7 @@ export const ACF12 = {
   bafID: 56, bafOD: 62, bafZ: 185, bafZ2: -27, portD: 56, portZ: -58, secPivot: 15, corrT: 5.5,
   secondaryScrews: { radius: 17, pitch: 0.794, angles: [90, -30, -150], labels: ['1', '2', '3'] },
 };
-export const ACF14 = { ...C14, name: 'SCT 14" f/10 aplanatic (ACF type)', key: 'acf14', type: 'acf', F: 3556, b: 220, obsD: 120 };
+export const ACF14 = { ...C14, name: 'SCT 14" f/10 aplanatic (ACF type)', key: 'acf14', type: 'acf', F: 3556, b: 220, obsD: 120, secondaryScrews: { ...C14.secondaryScrews, pitch: 0.794 } };
 
 /** Presets offered by the plugin (the study used c8, c11, acf8, edge8, edge11). */
 export const PRESETS = { c6: C6, c8: C8, c925: C925, c11: C11, c14: C14, edge8: EDGE8, edge925: EDGE925, edge11: EDGE11, edge14: EDGE14, acf8: ACF8, acf10: ACF10, acf12: ACF12, acf14: ACF14 };
@@ -282,7 +284,10 @@ export function layout(sc) {
 
 /** Optical prescription of a scope (cached): plate coefficients, mirrors, lenses, image plane. */
 export function design(sc) {
-  const key = JSON.stringify([sc.type, sc.D, sc.F, sc.f1, sc.b, sc.corrT, sc.corrN, sc.neutral, sc.secGap, sc.lens, sc.K2 ?? null, sc.lensCurv ?? null]);
+  // The sensor rotation is not part of the optics: the plate scale and the solve residuals are taken in the
+  // sensor frame, so the design is solved for camRot = 0. The key holds everything the solve reads.
+  if (sc.camRot) sc = { ...sc, camRot: 0 };
+  const key = JSON.stringify([sc.type, sc.D, sc.F, sc.f1, sc.b, sc.corrT, sc.corrN, sc.neutral, sc.secGap, sc.obsD, sc.lens, sc.K2 ?? null, sc.lensCurv ?? null, sc.edgeDesign ?? null]);
   if (designCache.has(key)) return designCache.get(key);
   const L = layout(sc);
   const des = { ...L, K1: 0, K2: sc.K2 ?? 0, a4: 0, a6: 0, zImg: -sc.b, lensCurv: null };
@@ -621,8 +626,8 @@ export class SCTelescope {
     return this._M;
   }
 
-  /** Effective focal length of the aligned design (mm). */
-  get efl() { return Math.abs(this.plateScale().M[0]); }
+  /** Effective focal length of the aligned design (mm), independent of the sensor rotation. */
+  get efl() { const M = this.plateScale().M; return Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])); }
 
   directionFor(q) {
     const { Minv } = this.plateScale();

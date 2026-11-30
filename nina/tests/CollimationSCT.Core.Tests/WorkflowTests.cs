@@ -9,25 +9,32 @@ public class WorkflowTests {
     static readonly StabilityResult Stable = new(StabilityState.Stable, 2, 2, 0.5, null, false, true);
     static readonly StabilityResult Shaking = new(StabilityState.Disturbed, 0, 2, 8, "shift", false, false);
 
-    /// <summary>Session result with errors that shrink like 1/sqrt(n) (scale k: 1 = reaches the precision at n = 8).</summary>
-    static SessionResult Result(string mode, int n, double k = 1, StabilityResult stab = null) => new() {
-        MeasMode = mode, Stability = stab ?? Stable, Tol = new Solver.Tolerances(0.18, 2.3e-4, 1.1e-3, 0.6e-3, 0.7, 0.005, 14, 2, 2.66, -8e-3, 4.5e-5, 10),
-        EComa = mode == null ? null : new[] { k * 0.03 / Math.Sqrt(Math.Max(1, n)) * Math.Sqrt(8) / 2, 0.01 },
-        ET = mode == null ? null : new[] { k * 0.1e-3 / Math.Sqrt(Math.Max(1, n)) * Math.Sqrt(8) / 2, 2e-5 },
-    };
+    /// <summary>Session result with errors that shrink like 1/sqrt(n) (scale k: 1 = reaches the precision at n = 8).
+    /// <paramref name="scale"/>: an error that does not fall with time (the scale error of a large coma), in EComa only.</summary>
+    static SessionResult Result(string mode, int n, double k = 1, StabilityResult stab = null, double scale = 0) {
+        var fit = mode == null ? null : new[] { k * 0.03 / Math.Sqrt(Math.Max(1, n)) * Math.Sqrt(8) / 2, 0.01 };
+        return new() {
+            MeasMode = mode, Stability = stab ?? Stable, Tol = new Solver.Tolerances(0.18, 2.3e-4, 1.1e-3, 0.6e-3, 0.7, 0.005, 14, 2, 2.66, -8e-3, 4.5e-5, 10),
+            EComa = fit?.Select(e => Math.Sqrt(e * e + scale * scale)).ToArray(), EComaFit = fit,
+            ET = mode == null ? null : new[] { k * 0.1e-3 / Math.Sqrt(Math.Max(1, n)) * Math.Sqrt(8) / 2, 2e-5 },
+        };
+    }
 
     /// <summary>Drives the workflow like the plugin loop; every frame is accepted unless <paramref name="drop"/> says so.</summary>
     sealed class Loop {
         public readonly CollimationWorkflow Wf = new(WorkflowMode.Auto);
         public readonly List<double> Window = new();
+        /// <summary>Frames the window holds (the plugin's sliding window: 20); 0 = unbounded.</summary>
+        public int Cap;
         public double Focus;
         public int Plus => Window.Count(f => f > 0);
         public int Minus => Window.Count(f => f < 0);
-        public double Step(double k = 1, bool drop = false, StabilityResult stab = null) {
+        public double Step(double k = 1, bool drop = false, StabilityResult stab = null, double scale = 0) {
             Focus = Wf.NextFocus(Plus, Minus, Focus);
             if (!drop) Window.Add(Focus);
+            if (Cap > 0 && Window.Count > Cap) Window.RemoveAt(0);
             var mode = Plus > 0 && Minus > 0 ? "both" : Window.Count > 0 ? "single" : null;
-            Wf.Update(Result(mode, Plus + Minus, k, stab ?? (drop ? Shaking : Stable)), Plus, Minus, Focus);
+            Wf.Update(Result(mode, Plus + Minus, k, stab ?? (drop ? Shaking : Stable), scale), Plus, Minus, Focus);
             return Focus;
         }
     }
@@ -85,6 +92,23 @@ public class WorkflowTests {
         }
         Assert.Equal(24, frames);
         Assert.Equal(WorkflowPhase.Adjust, m.Wf.Phase);
+    }
+
+    [Fact]
+    public void PhaseOneEndsWithTheSlidingWindowAndALargeComa() {
+        // the plugin's window holds 20 frames, at most 10 per side: the maximum of 12 per side counts phase-1 frames
+        var m = new Loop { Cap = 20 };
+        m.Wf.Start(1.5);
+        int frames = 0;
+        while (m.Wf.Phase == WorkflowPhase.Measure && frames < 60) { m.Step(k: 10); frames++; }
+        Assert.Equal(24, frames);
+        Assert.Equal(WorkflowPhase.Adjust, m.Wf.Phase);
+        // a large coma: its scale error (here 10 x the precision) does not fall with time and must not hold phase 1
+        var l = new Loop { Cap = 20 };
+        l.Wf.Start(1.5);
+        frames = 0;
+        while (l.Wf.Phase == WorkflowPhase.Measure && frames < 60) { l.Step(scale: 0.45); frames++; }
+        Assert.Equal(8, frames);
     }
 
     [Fact]

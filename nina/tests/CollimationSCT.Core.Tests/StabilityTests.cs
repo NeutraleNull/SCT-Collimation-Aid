@@ -57,6 +57,22 @@ public class StabilityTests {
     }
 
     [Fact]
+    public void ASteadySmearFromTheStartIsNotAShake() {
+        // a strongly comatic field broadens all rims to one side (~0.7 px on an EdgeHD with 15 tolerances of coma): with
+        // no accepted frame yet there is no baseline; the first frame is held back, then the steady smear is the baseline
+        var m = new StabilityMonitor();
+        var f = Field();
+        var r = Enumerable.Range(0, 8).Select(i => m.Update(Frame(Moved(f, 0, 0, i), smear: 0.9 + 0.03 * (i % 2)))).ToList();
+        Assert.False(r[0].Accept);
+        Assert.Equal(StabilityState.Stable, r[2].State);
+        Assert.All(r.Skip(2), x => Assert.True(x.Accept));
+        Assert.All(r, x => Assert.False(x.Reset));
+        // and a real shake on top of it still counts
+        var d = m.Update(Frame(Moved(f, 0, 0, 20), smear: 2.2));
+        Assert.Equal("smear", d.Reason);
+    }
+
+    [Fact]
     public void FieldJumpRestartsTheMeasurement() {
         var m = new StabilityMonitor();
         var f = Field();

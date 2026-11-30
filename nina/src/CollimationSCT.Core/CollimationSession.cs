@@ -4,7 +4,7 @@
 //   both sides in the window: coma (hole field with field coma and quadratic terms), field-linear and constant
 //     astigmatism, focal-plane tilt, field curvature; the coma of each side alone (mirror shift shows as a difference);
 //     the orientation of the focus sides (a reversed focuser is noticed and corrected)
-//   one side: the coma only. The holder sits at the aperture stop, its shadow hardly moves (G ~ 0.01-0.03 against
+//   one side: the coma only. The holder sits at the aperture stop, its shadow hardly moves (G ~ 0.001-0.03 against
 //     0.23 in an RC): the constant hole offset is the coma, no calibration needed. The tilt needs both sides (one side:
 //     up to several tolerances wrong on a classic SCT, study section 4).
 //   SidesKnown = false (manual focusing without a focuser): every frame is used as one side, coma only.
@@ -28,6 +28,9 @@ public sealed class SessionResult {
     public List<DonutOverlay> Donuts = new();
     /// <summary>Coma at the sensor centre as the donut hole offset (mm) and its error (with the error floors).</summary>
     public double[] Coma, EComa;
+    /// <summary>The part of <see cref="EComa"/> that falls with more frames (fit error and seeing floor, without the
+    /// scale error that grows with the coma): what the workflow integrates down.</summary>
+    public double[] EComaFit;
     /// <summary>Coma-free point of a classic SCT (mm on the sensor, -coma / k) and its error; null for an aplanat or
     /// when the field coma was not measured significantly.</summary>
     public double[] ComaFree, EComaFree;
@@ -78,6 +81,8 @@ public sealed class CollimationSession {
     public const double NearFocusMM = 0.5;
     /// <summary>The window is turned round when the orientation is below -this and significant (<see cref="FlipSignif"/>).</summary>
     public const double FlipBelow = 0.5, FlipSignif = 2.5;
+    /// <summary>Frames per focus side before the coma of the two sides is compared (mirror-shift check).</summary>
+    public const int MinSideFrames = 4;
     static readonly string[] Langs = { "de", "en" };
 
     public ScopeConfig Scope { get; private set; }
@@ -153,6 +158,10 @@ public sealed class CollimationSession {
     public void SetScrews(Screws secondary, Screws tilter) {
         Scope = Scope with { SecondaryScrews = secondary, TilterScrews = tilter };
     }
+
+    /// <summary>Forget a side flip found earlier (<see cref="FocusSign"/> = 1): a new run, or the focuser direction
+    /// setting changed. The window keeps its frames; clear it too when they carry the old sides.</summary>
+    public void ResetFocusSign() { FocusSign = 1; }
 
     /// <summary>Forget all frames and the shake-protection history, e.g. after the user turned a screw.</summary>
     public void Reset() { ClearWindow(); Stability.Reset(); }
@@ -273,11 +282,37 @@ public sealed class CollimationSession {
         double rel = CollimationSolver.ComaRel * Hyp(c[0], c[1]) / CollimationSolver.ComaCal;
         return e.Select(v => Math.Max(Math.Sqrt(Sq(v / CollimationSolver.ComaCal) + Sq(CollimationSolver.ComaSys) + rel * rel), 0.05e-3)).ToArray();
     }
+    /// <summary>The error of each screw turn (deg) from the covariance of the estimate: the turns are linear in the
+    /// controls, turn i = g_i . controls, so sigma_i^2 = g_i' Cov g_i. "Tighten only" keeps one screw (the one the
+    /// balanced correction loosens most) and turns the others by their difference to it.</summary>
+    public static void TurnErrors(ScopeConfig scope, Estimate est, Correction adv, TurnMode mode, bool towardsSky, double reducer) {
+        var ctl = est.Controls; var cov = est.Cov;
+        if (ctl == null || cov == null) return;
+        // the turns per unit of each control (balanced; the secondary turns do not depend on the camera and vice versa)
+        var unit = ctl.Select(c => CollimationSolver.Correction(scope, ctl.ToDictionary(k => k, k => k == c ? 1.0 : 0.0), TurnMode.Balanced, towardsSky, reducer)).ToArray();
+        int? keep = null;
+        if (mode == TurnMode.TightenOnly) {
+            var bal = CollimationSolver.Correction(scope, est.Est, TurnMode.Balanced, towardsSky, reducer).Secondary;
+            keep = Enumerable.Range(0, bal.Count).MinBy(i => bal[i].Deg);
+        }
+        double Sigma(Func<Correction, List<ScrewAdvice>> part, int i, int? fixedScrew) {
+            double G(int a) { var l = part(unit[a]); return l == null ? 0 : l[i].Deg - (fixedScrew is int k ? l[k].Deg : 0); }
+            double v = 0;
+            for (int a = 0; a < ctl.Length; a++) for (int b = 0; b < ctl.Length; b++) v += G(a) * cov[a][b] * G(b);
+            return Math.Sqrt(Math.Max(v, 0));
+        }
+        for (int i = 0; i < adv.Secondary.Count; i++) adv.Secondary[i].ErrDeg = Sigma(c => c.Secondary, i, keep);
+        if (adv.Tilter != null) for (int i = 0; i < adv.Tilter.Count; i++) adv.Tilter[i].ErrDeg = Sigma(c => c.Tilter, i, null);
+    }
+
+    /// <summary>Coma error without the scale error (see <see cref="SessionResult.EComaFit"/>).</summary>
+    static double[] ComaErrFit(double[] e) =>
+        e.Select(v => Math.Max(Math.Sqrt(Sq(v / CollimationSolver.ComaCal) + Sq(CollimationSolver.ComaSys)), 0.05e-3)).ToArray();
     static double Sq(double v) => v * v;
 
     /// <summary>Fits the window (session orientation) and fills the measurement part of <paramref name="res"/>.</summary>
     void Evaluate(SessionResult res) {
-        res.MeasMode = null; res.Coma = res.EComa = res.ComaFree = res.EComaFree = res.T = res.ET = null;
+        res.MeasMode = null; res.Coma = res.EComa = res.EComaFit = res.ComaFree = res.EComaFree = res.T = res.ET = null;
         res.Beta = res.EBeta = res.Gamma = res.EGamma = null; res.AlphaRatio = null; res.FocusMeasured = null;
         res.ComaExtra = res.ComaIntra = null; res.SideComaDiffTol = null; res.Orientation = res.EOrientation = null;
         res.Estimate = null; res.Advice = null; res.SideShiftArcsec = _sideShift;
@@ -294,6 +329,7 @@ public sealed class CollimationSession {
             res.MeasMode = "both";
             res.Coma = hf.C0.Select(v => v / CollimationSolver.ComaCal).ToArray();
             res.EComa = ComaErr(hf.EC0, hf.C0);
+            res.EComaFit = ComaErrFit(hf.EC0);
             kIso = hf.KIso; eK = hf.EK;
             res.T = sf.T; res.ET = sf.ET.Select(e => Math.Max(e, 2e-5)).ToArray();
             res.Curv = sf.Curv; res.ECurv = sf.ECurv;
@@ -312,6 +348,7 @@ public sealed class CollimationSession {
             res.MeasMode = "single";
             res.Coma = hf.D0.Select(v => v / CollimationSolver.ComaCal).ToArray();
             res.EComa = ComaErr(hf.ED0, hf.D0);
+            res.EComaFit = ComaErrFit(hf.ED0);
             kIso = hf.KIso; eK = hf.EK;
         }
         res.KIso = kIso; res.EK = eK;
@@ -325,14 +362,15 @@ public sealed class CollimationSession {
         var est = CollimationSolver.Estimate(_j, meas, Target);
         res.Estimate = est;
         res.Advice = CollimationSolver.Correction(Scope, est.Est, TurnMode, TightenTowardsSky, ReducerFactor);
-        // the error of each turn: the estimate's errors as a (balanced) turn
-        var errAdv = CollimationSolver.Correction(Scope, est.Err, TurnMode.Balanced, TightenTowardsSky, ReducerFactor);
-        for (int i = 0; i < res.Advice.Secondary.Count; i++) res.Advice.Secondary[i].ErrDeg = Math.Abs(errAdv.Secondary[i].Deg);
-        if (res.Advice.Tilter != null && errAdv.Tilter != null) for (int i = 0; i < res.Advice.Tilter.Count; i++) res.Advice.Tilter[i].ErrDeg = Math.Abs(errAdv.Tilter[i].Deg);
+        TurnErrors(Scope, est, res.Advice, TurnMode, TightenTowardsSky, ReducerFactor);
 
         void OneSideComa(int sign, out double[] coma) {
             coma = null;
-            var one = _frames.Where(fr => fr.Samples.Count > 0 && Math.Sign(fr.Focus) == sign).SelectMany(fr => fr.Samples).ToList();
+            var frames = _frames.Where(fr => fr.Samples.Count > 0 && Math.Sign(fr.Focus) == sign).ToList();
+            // a side from one or two frames scatters by up to a tolerance (ground-layer seeing moves all holes of a frame
+            // together): compare the sides only from MinSideFrames on, else the mirror-shift check warns falsely
+            if (frames.Count < MinSideFrames) return;
+            var one = frames.SelectMany(fr => fr.Samples).ToList();
             if (one.Count <= 20) return;
             var fo = FieldFit.FitHoleFieldOneSide(one, Scope, _g);
             if (fo != null) coma = fo.D0.Select(v => v / CollimationSolver.ComaCal).ToArray();

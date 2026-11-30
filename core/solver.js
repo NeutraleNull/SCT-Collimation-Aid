@@ -126,7 +126,10 @@ export function estimate(J, meas, opts = {}) {
 // Tilt of a plate supported by screws -> axial displacement at each screw (mm).
 // Rotation R = Ry(ay) Rx(ax): a point (x, y) moves along z by ax*y - ay*x.
 // sign -1 for the secondary: positive displacement = the mirror moves towards the primary at that
-// screw (screw pushed in / tightened).
+// screw (a push screw pushed in). The study uses this convention; the plugin's default is the other
+// one (tightening a Celestron / Meade screw pulls the secondary towards the sky), see
+// CollimationSolver.ScrewSign in the C# port.
+// The screw azimuths are in the sensor frame, the tilts in the tube frame: with camRot != 0 rotate first.
 export function screwDisplacements(screws, ax, ay, sign = -1, fixed = null) {
   const d = screws.angles.map((deg) => {
     const a = deg * Math.PI / 180, x = screws.radius * Math.cos(a), y = screws.radius * Math.sin(a);

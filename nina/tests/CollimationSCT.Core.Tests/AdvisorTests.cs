@@ -65,6 +65,25 @@ public class AdvisorTests {
         Assert.Contains(Advise("de", "both"), t => t.Id == "meas.both");
     }
 
+    [Fact]
+    public void WithoutFocuserTheDefocusTipsNameNoDirection() {
+        // the side is not known: no "move in / out", no sign on the target, nothing the plugin could apply itself
+        foreach (var (medR, used, id) in new[] { (8.0, 30, "focus.tooSmallAny"), (60.0, 30, "focus.tooLargeAny"), (50.0, 5, "focus.overlapAny") }) {
+            foreach (var lang in new[] { "de", "en" }) {
+                var t = Advise(lang, "single", false, Frame(medR, used: used), Frame(medR, used: used)).Single(x => x.Area == "Fokus");
+                Assert.Equal(id, t.Id);
+                Assert.False(t.Params.ContainsKey("outwards"));
+                Assert.DoesNotMatch("^[+−-]", (string)t.Params["target"]);
+                Assert.Null(t.Action);
+                Assert.DoesNotContain(lang == "de" ? "fokal" : "focal)", t.Text);
+            }
+        }
+        // with a focuser the same donuts give the directed tip with an action
+        var sided = Advise("en", "single", true, Frame(8), Frame(8)).Single(x => x.Area == "Fokus");
+        Assert.Equal("focus.tooSmall", sided.Id);
+        Assert.NotNull(sided.Action?.DefocusMM);
+    }
+
     static OpticsDiag Diag(double gamma = 0, double beta = 0, double kIso = -8e-3, double kModel = -8e-3) =>
         new(new[] { gamma, 0.0 }, new[] { 1e-4, 1e-4 }, 1.1e-3, new[] { beta, 0.0 }, new[] { 2e-6, 2e-6 }, 2.3e-4, kIso, 2e-5, kModel, 14.1, 5.8e-3);
 

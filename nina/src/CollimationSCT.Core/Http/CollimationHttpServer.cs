@@ -106,7 +106,7 @@ public static class ApiQuery {
 /// Security: binds to all interfaces without authentication (LAN use, like other NINA remote APIs).
 /// </summary>
 public sealed class CollimationHttpServer {
-    /// <summary>2: tips with id/params, stability, workflow, remeasure, ?lang=.</summary>
+    /// <summary>1: the first SCT interface (tips with id/params, stability, workflow, remeasure, ?lang=).</summary>
     public const int ApiVersion = 1;
     public const string Prefix = "/api/sct-collimation";
     const int MaxSseClients = 16;

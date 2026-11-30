@@ -52,7 +52,8 @@ public static class ScopeChoice {
             SecD = c8.SecD * s, PriD = c8.PriD * s, HoleD = c8.HoleD * s, BafID = c8.BafID * s, BafOD = c8.BafOD * s,
             BafZ = c8.BafZ * s, BafZ2 = c8.BafZ2 * s, PortD = c8.PortD * s, PortZ = c8.PortZ * s, SecPivot = c8.SecPivot * s,
             CorrT = c8.CorrT * s, K2 = null, Lens = null,
-            SecondaryScrews = c8.SecondaryScrews with { Radius = c8.SecondaryScrews.Radius * s },
+            // the thread as on the presets of that type: Celestron M3 x 0.5 (classic), Meade 32 tpi assumed (aplanatic)
+            SecondaryScrews = c8.SecondaryScrews with { Radius = c8.SecondaryScrews.Radius * s, Pitch = type == SctType.Acf ? ScopeConfig.Presets["acf8"].SecondaryScrews.Pitch : c8.SecondaryScrews.Pitch },
         };
     }
 

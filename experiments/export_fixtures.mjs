@@ -10,31 +10,20 @@ import { donutSamples } from '../core/fieldfit.js';
 import { makeModel, measureField } from '../core/measure.js';
 import { jacobian, tolerances, correction, screwsFromImage } from '../core/solver.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { toCs } from './lib/cs.mjs';
 
 const outDir = new URL('../nina/tests/fixtures/', import.meta.url).pathname;
 mkdirSync(outDir, { recursive: true });
 // a small square sensor keeps the frames small (1504 x 1504 px at 2x2)
 const SENSOR = { pixel: 3.76, nx: 3008, ny: 3008, bin: 2 };
-const screws = (s) => s && { Radius: s.radius, Pitch: s.pitch, Angles: s.angles, Labels: s.labels };
-const TYPE = { classic: 'Classic', acf: 'Acf', edge: 'Edge' };
-/** JS scope -> the C# ScopeConfig (System.Text.Json, PascalCase, enum by name). */
-export const toCs = (s) => ({
-  Key: s.key, Name: s.name, Type: TYPE[s.type], D: s.D, F: s.F, F1: s.f1, B: s.b, SecGap: s.secGap, ObsD: s.obsD, ObsLen: s.obsLen,
-  SecD: s.secD, PriD: s.priD, HoleD: s.holeD, BafID: s.bafID, BafOD: s.bafOD, BafZ: s.bafZ, BafZ2: s.bafZ2, PortD: s.portD, PortZ: s.portZ,
-  SecPivot: s.secPivot, PriPivot: s.priPivot, CorrT: s.corrT, CorrN: s.corrN, Neutral: s.neutral, FocusPrimary: s.focusPrimary,
-  K2: s.K2 ?? null, Lens: s.lens ? { Z: s.lens.z, T1: s.lens.t1, Gap: s.lens.gap, T2: s.lens.t2, N1: s.lens.n1, N2: s.lens.n2, ClearD: s.lens.clearD, Field: s.lens.field } : null,
-  Pixel: s.pixel, Bin: s.bin, Nx: s.nx, Ny: s.ny, CamRot: s.camRot, Lambda: s.lambda,
-  SecondaryScrews: screws(s.secondaryScrews), TilterScrews: screws(s.tilterScrews),
-});
-
 const D = 3.0;
 const CASES = [
   // classic 8": coma and a camera tilt; factory errors the model does not know (corrector and secondary decentre)
   { name: 'c8', key: 'c8', mis: { sTiltX: 0.35e-3, sTiltY: -0.25e-3, camTiltX: 1.2e-3, camTiltY: -0.8e-3, cDecX: 0.15, sDecY: -0.1, camDecX: 0.2 },
-    scenarios: { both: [D, -D, D, -D, D, -D], single: [D, D, D, D] } },
+    scenarios: { both: [D, -D, D, -D, D, -D, D, -D], single: [D, D, D, D] } },
   // EdgeHD type: flat field, the side orientation comes from the holder shadow parallax
   { name: 'edge8', key: 'edge8', mis: { sTiltX: -0.3e-3, sTiltY: 0.2e-3, camTiltX: -1.0e-3, lDecX: 0.05, cDecY: -0.1 },
-    scenarios: { both: [D, -D, D, -D, D, -D] } },
+    scenarios: { both: [D, -D, D, -D, D, -D, D, -D] } },
 ];
 const pick = (m) => m && ({
   mode: m.mode, coma: m.coma, eComa: m.eComa, kIso: m.kIso, comaFree: m.comaFree, beta: m.beta ?? null, eBeta: m.eBeta ?? null,

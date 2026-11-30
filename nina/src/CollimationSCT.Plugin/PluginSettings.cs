@@ -124,8 +124,9 @@ public sealed class PluginSettings : INotifyPropertyChanged {
     // ---- collimation screws, positions as they appear in the image (0 = top, clockwise) ----
     /// <summary>Radius of the secondary screw circle (mm); 0 = that of the telescope model.</summary>
     public double SecondaryScrewRadius { get => D(0); set => SetD(value); }
-    /// <summary>Thread pitch of the secondary screws (mm per turn); 0.794 = 32 threads per inch.</summary>
-    public double SecondaryScrewPitch { get => D(0.794); set => SetD(value); }
+    /// <summary>Thread pitch of the secondary screws (mm per turn); 0 = that of the telescope model (Celestron M3: 0.5,
+    /// 32 threads per inch: 0.794, assumed for Meade).</summary>
+    public double SecondaryScrewPitch { get => D(0); set => SetD(value); }
     public double SecondaryScrewAngle1 { get => D(0); set => SetD(value); }
     public bool SecondaryScrewsClockwise { get => B(true); set => SetB(value); }
     /// <summary>Tightening a secondary screw pulls the secondary towards the screw head, i.e. towards the sky (Celestron,
@@ -142,7 +143,9 @@ public sealed class PluginSettings : INotifyPropertyChanged {
     public bool TilterScrewsClockwise { get => B(true); set => SetB(value); }
 
     // ---- measurement ----
-    public double DefocusMM { get => D(3.0); set => SetD(value); }
+    /// <summary>Defocus distance (mm). 4 mm: on the 8" tubes the coma error is less than half of that at 3 mm (study,
+    /// plugin-in-the-loop test); the assistant moves the larger tubes further out by itself.</summary>
+    public double DefocusMM { get => D(4.0); set => SetD(value); }
     public double ExposureSeconds { get => D(2); set => SetD(value); }
     /// <summary>Largest binning offered (the camera may allow less: the capture then uses its maximum).</summary>
     public const int MaxBinning = 4;
@@ -163,7 +166,7 @@ public sealed class PluginSettings : INotifyPropertyChanged {
     /// <summary>Increasing focuser steps move the camera outwards (extrafocal).</summary>
     public bool StepsIncreaseOutwards { get => B(true); set => SetB(value); }
     /// <summary>Without focuser: the defocus the user has set by hand (mm, + = extrafocal).</summary>
-    public double ManualDefocusMM { get => D(3.0); set => SetD(value); }
+    public double ManualDefocusMM { get => D(4.0); set => SetD(value); }
     public double SeeingArcsec { get => D(2.5); set => SetD(value); }
     public double DesignSeeingArcsec { get => D(2); set => SetD(value); }
     public bool ShowFramesInNina { get => B(true); set => SetB(value); }
@@ -178,9 +181,11 @@ public sealed class PluginSettings : INotifyPropertyChanged {
 
     static Screws ScrewSet(double radius, double pitch, double angle, bool cw, string[] labels) =>
         new(radius, pitch, CollimationSCT.Core.Solver.CollimationSolver.ScrewsFromImage(angle, cw), labels);
-    /// <summary>Secondary screws; a radius of 0 takes <paramref name="modelRadius"/> (that of the telescope model).</summary>
-    public Screws SecondaryScrewsFor(double modelRadius) => ScrewSet(SecondaryScrewRadius > 0 ? SecondaryScrewRadius : modelRadius, SecondaryScrewPitch, SecondaryScrewAngle1, SecondaryScrewsClockwise, new[] { "1", "2", "3" });
-    public Screws TilterScrews => ScrewSet(TilterScrewRadius, TilterScrewPitch, TilterScrewAngleI, TilterScrewsClockwise, new[] { "I", "II", "III" });
+    /// <summary>Secondary screws; a radius or pitch of 0 (or less) takes that of the telescope model.</summary>
+    public Screws SecondaryScrewsFor(Screws model) => ScrewSet(SecondaryScrewRadius > 0 ? SecondaryScrewRadius : model.Radius,
+        SecondaryScrewPitch > 0 ? SecondaryScrewPitch : model.Pitch, SecondaryScrewAngle1, SecondaryScrewsClockwise, new[] { "1", "2", "3" });
+    /// <summary>Tilter screws; a radius or pitch of 0 (or less) takes the default (32 mm, 0.5 mm).</summary>
+    public Screws TilterScrews => ScrewSet(TilterScrewRadius > 0 ? TilterScrewRadius : 32, TilterScrewPitch > 0 ? TilterScrewPitch : 0.5, TilterScrewAngleI, TilterScrewsClockwise, new[] { "I", "II", "III" });
 
     /// <summary>Builds the optical model: the chosen telescope (preset, or custom from the N.I.N.A. values / overrides) with
     /// this camera and these screws. A reducer is modelled as a pure scale: the sensor is mapped into the telescope's own
@@ -191,6 +196,6 @@ public sealed class PluginSettings : INotifyPropertyChanged {
         var sc = ScopeChoice.Build(ScopeModel, known ? optics.ApertureMM : double.NaN, known ? optics.FocalLengthMM : double.NaN,
                                    optics.PixelSizeUm / factor, bin, width * bin, height * bin, null, TilterScrews,
                                    _profile.ActiveProfile?.TelescopeSettings?.Name is { Length: > 0 } n ? n : null);
-        return sc with { SecondaryScrews = SecondaryScrewsFor(sc.SecondaryScrews.Radius) };
+        return sc with { SecondaryScrews = SecondaryScrewsFor(sc.SecondaryScrews) };
     }
 }

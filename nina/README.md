@@ -4,7 +4,7 @@
 
 Collimates a Schmidt–Cassegrain (classic SCT, Meade ACF, Celestron EdgeHD) from defocused stars across the whole field in the live image of the astro camera. It shows the turns of the three secondary screws in degrees, live while you turn, and of a camera tilter if one is fitted. For **N.I.N.A. 3.2** (stable, .NET 8). It has its own identity (GUID, plugin folder `SCT-Kollimation`, HTTP port 1892) and runs next to the Newton and RC plugins.
 
-> **Status: test version.** The measurement core is tested against the JavaScript reference of the feasibility study ([docs/method.md](../docs/method.md)). The plugin has run in N.I.N.A. 3.2 on Windows with simulators (camera in directory mode with simulated SCT frames, ASCOM focuser). It has not yet run on a real telescope.
+> **Status: test version.** The measurement core is tested against the JavaScript reference of the feasibility study ([docs/method.md](../docs/method.md)) and was run in a loop against the simulator: two rounds of advice and turning brought 102 of 104 simulated telescopes of 13 types below half a tolerance of coma (section 8 there). The plugin has run in N.I.N.A. 3.2 on Windows with simulators (camera in directory mode with simulated SCT frames, ASCOM focuser). It has not yet run on a real telescope.
 
 <p align="center">
   <img src="../docs/images/nina-panel-adjust.png" width="640" alt="The SCT Collimation panel in N.I.N.A. while adjusting: amber banner, star field with coma arrow and coma-free point, the verdicts for coma and tilt, and the turns of the three secondary screws">
@@ -18,8 +18,11 @@ The classic method centres one star and makes its donut concentric. On a **class
 
 ## Installation
 
-1. Build the plugin (see Development) or take a CI artifact “SCT-Kollimation-ci-…” once the project has a repository.
-2. Copy `CollimationSCT.dll`, `CollimationSCT.Core.dll` (and the `.pdb` files) to `%LOCALAPPDATA%\NINA\Plugins\3.0.0\SCT-Kollimation\`.
+**With automatic updates** (once there is a release): in N.I.N.A. under **Options → General → Plugin Repositories → +** add `https://neutralenull.github.io/SCT-Collimation-Aid/nina`, then **Plugins → Available → SCT-Kollimation → Install** and restart N.I.N.A.
+
+**By hand:**
+1. Download `SCTKollimation-X.Y.Z.zip` from the [Releases](https://github.com/NeutraleNull/SCT-Collimation-Aid/releases), or the CI artifact “SCT-Kollimation-ci-…” of a build in the [Actions](https://github.com/NeutraleNull/SCT-Collimation-Aid/actions) tab, or build the plugin yourself (see Development).
+2. Copy its contents (`CollimationSCT.dll`, `CollimationSCT.Core.dll` and the `.pdb` files) to `%LOCALAPPDATA%\NINA\Plugins\3.0.0\SCT-Kollimation\`.
 3. Restart N.I.N.A. In the Imaging tab, the icon to the left of “Info” shows the dock panel **SCT Collimation**.
 
 Test guide: [TESTING.md](TESTING.md).
@@ -28,23 +31,23 @@ Test guide: [TESTING.md](TESTING.md).
 
 <img src="../docs/images/nina-options.png" width="640" alt="The plugin's options page: telescope choice with the model it stands for, optics values with their source, the secondary screws with direction and turn mode, tilter, measurement">
 
-- **Telescope:** Celestron C6, C8, C9.25, C11, C14; EdgeHD 8″, 9.25″, 11″, 14″; Meade ACF 8″, 10″, 12″, 14″. Or a classic / aplanatic SCT built from N.I.N.A.'s aperture and focal length. “Automatic” takes the classic SCT with N.I.N.A.'s aperture. The type sets the field coma, the field curvature and the sensitivity of the secondary. The designs are reconstructions from the published data (aperture, focal length, obstruction; primary f/2, the 9.25″ f/2.5). A wrong type is reported by the assistant (“field coma does not match”).
+- **Telescope:** Celestron C6, C8, C9.25, C11, C14; EdgeHD 8″, 9.25″, 11″, 14″; Meade ACF 8″, 10″, 12″, 14″. Or a classic / aplanatic SCT built from N.I.N.A.'s aperture and focal length. “Automatic” takes the classic SCT with N.I.N.A.'s aperture. The type sets the field coma, the field curvature and the sensitivity of the secondary. The designs are reconstructions from the nominal data (aperture, focal length f/10 or f/11, obstruction; primary f/2, the 9.25″ f/2.5). Celestron's EdgeHD white paper gives native focal lengths a few per cent longer or shorter (EdgeHD 8: 2125 mm, f/10.5); that changes the tolerances and the turns by as much. A wrong type is reported by the assistant (“field coma does not match”).
 - **Optics from N.I.N.A.:** focal length and f-ratio from the profile, pixel size from the camera driver; each can be overridden (0 = N.I.N.A.). With a **reducer** (e.g. f/6.3), set its factor (0.63). The plugin then maps the sensor into the telescope's own focal plane (approximation: pure scale). The field coma the reducer changes is measured, not modelled.
-- **Secondary screws, as they appear in the image:** the angle of screw 1 (0° = top, clockwise), whether 2 and 3 follow clockwise, radius (0 = that of the telescope), thread pitch (0.794 mm = 32 threads per inch).
+- **Secondary screws, as they appear in the image:** the angle of screw 1 (0° = top, clockwise), whether 2 and 3 follow clockwise, radius (0 = that of the telescope), thread pitch (0 = that of the telescope: 0.5 mm for the M3 screws of current Celestron tubes, 0.794 mm for 32 threads per inch, assumed for Meade; other screws: enter their pitch). The positions are positions in the image: after rotating the camera, do the hand test again.
   - **Tightening pulls towards the sky:** standard on Celestron, Meade and Bob's Knobs; untick for push screws.
   - **Tighten only:** two screws turn, the third stays; the secondary is never loosened. The focus moves a little.
-  - **Hand test:** defocus inwards (intrafocal), hold a hand in front of the aperture at screw 1: the shadow appears in the donuts in the direction of screw 1. Note the angle, repeat for screw 2 to see the order.
+  - **Hand test:** defocus well inwards (intrafocal, 6 mm or more, 9 mm on 11–14″ tubes: on a strongly miscollimated tube a small donut is distorted by the coma, at ±3 mm the angle can be 10–25° off), hold a hand in front of the aperture at screw 1: the shadow appears in the donuts in the direction of screw 1. Note the angle, repeat for screw 2 to see the order.
 - **Camera tilter** (optional): its screws like the secondary's. Without one, the focal-plane tilt is only shown.
-- **Focuser:** “increasing steps = move out”. A reversed focuser is noticed and corrected (field curvature and holder shadow show the side), with a note.
+- **Focuser:** “increasing steps = move out”. A reversed focuser is noticed from the first both-side measurement (field curvature and holder shadow show the side) and corrected, with a note; in the simulation every time (C8, C11, ACF 8, EdgeHD 8). With a reducer factor the curvature is not used and only the weaker holder shadow remains (not tested).
 - **Binning** 1×1 to 4×4 (default 2×2), **seeing** for the assistant, **design seeing** for the tolerances (default 2″), **HTTP interface** on/off and port (default **1892**).
 - **Language:** follows N.I.N.A.'s language (German or English).
 
 ## Usage
 
 1. Slew to a rich star field with stars out to the corners, focus, press **Start**. If the mount is not tracking, the plugin asks to switch tracking on. Every start begins with an empty measurement window.
-2. **Automatic workflow** (needs a focuser): the focuser probes the donut size. **Phase 1** then alternates between ±defocus (default ±3 mm, the assistant corrects it) until coma and tilt are known to a quarter of their tolerance. **Phase 2** keeps the focuser on one side while you turn the secondary. One side gives the coma directly, because the holder sits at the aperture stop and its shadow hardly moves. Once the telescope is calm for 3 frames, the other side is measured again for the tilt. “Measure again” restarts phase 1.
+2. **Automatic workflow** (needs a focuser): the focuser probes the donut size. **Phase 1** then alternates between ±defocus (default ±4 mm: on the 8″ tubes the coma error is less than half of that at ±3 mm; the assistant corrects it, on the 11–14″ tubes to 5–8 mm) until coma and tilt are known to a quarter of their tolerance, at most 12 frames per side. **Phase 2** keeps the focuser on one side while you turn the secondary. One side gives the coma directly, because the holder sits at the aperture stop and its shadow hardly moves. Once the telescope is calm for 3 frames, the other side is measured again for the tilt. “Measure again” restarts phase 1.
 3. **Manual with a focuser:** you move between the sides with “Other focus side”. **Without a focuser** (focus knob): defocus to either side; the plugin measures the coma only, which is all the secondary needs.
-4. Turn the screws as listed: **↻ tighten / ↺ loosen**. One tolerance of coma is about **2° of a screw**, so the turns are small. Never loosen all three screws at once. The **shake protection** discards frames while the telescope swings and restarts the window after a field jump.
+4. Turn the screws as listed: **↻ tighten / ↺ loosen**. One tolerance of coma is about **3° of a screw** (2.6–4.1° depending on the telescope), so the turns are small. Never loosen all three screws at once. The **shake protection** discards frames while the telescope swings and restarts the window after a field jump. A turn of more than about 1–1.5° moves the star field enough for that; after a smaller turn or a tilter turn, click **Turned**.
 
 **Mirror shift:** if the telescope focuses by moving its primary, the mirror may tilt between the focus sides. One coma tolerance corresponds to about 60–80″ of image shift (study). The plugin compares the coma of the two sides and the image shift between them, and warns when they differ by more than 0.75 tolerances. Remedies: lock the mirror and use an external focuser, or always approach focus from the same direction (focuser overshoot).
 

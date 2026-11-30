@@ -100,8 +100,9 @@ public sealed record ScopeConfig {
     public double CamRot { get; init; } = 0;
     public double Lambda { get; init; } = 550e-6;
     public int SpiderVanes { get; init; } = 0;
-    /// <summary>Screw azimuths as they appear in the image (deg from +u towards +v).</summary>
-    public Screws SecondaryScrews { get; init; } = new(13, 0.794, new[] { 90.0, -30, -150 }, new[] { "1", "2", "3" });
+    /// <summary>Screw azimuths as they appear in the image (deg from +u towards +v). Celestron: M3 x 0.5 collimation
+    /// screws on current tubes (celestron.com knowledge base).</summary>
+    public Screws SecondaryScrews { get; init; } = new(13, 0.5, new[] { 90.0, -30, -150 }, new[] { "1", "2", "3" });
     public Screws TilterScrews { get; init; } = new(32, 0.5, new[] { 90.0, -30, -150 }, new[] { "I", "II", "III" });
 
     public double FRatio => F / D;
@@ -110,7 +111,8 @@ public sealed record ScopeConfig {
     /// <summary>The optical prescription (solved once per design-relevant data, cached, thread-safe).</summary>
     [JsonIgnore] public SctDesign Design => SctDesign.For(this);
 
-    static Screws Sec(double radius) => new(radius, 0.794, new[] { 90.0, -30, -150 }, new[] { "1", "2", "3" });
+    /// <summary>Secondary screws: Celestron M3 x 0.5; Meade 32 threads per inch assumed (0.794 mm, not verified).</summary>
+    static Screws Sec(double radius, double pitch = 0.5) => new(radius, pitch, new[] { 90.0, -30, -150 }, new[] { "1", "2", "3" });
 
     // the JS presets, built with the same inheritance as the spreads in core/optics.js
     static readonly ScopeConfig C8 = new();
@@ -120,7 +122,7 @@ public sealed record ScopeConfig {
         BafID = 52, BafOD = 58, BafZ = 170, BafZ2 = -25, PortD = 52, PortZ = -55, SecPivot = 14, PriPivot = 0, CorrT = 5.0,
         SecondaryScrews = Sec(16),
     };
-    static readonly ScopeConfig Acf8 = C8 with { Name = "SCT 8\" f/10 aplanatic (ACF type)", Key = "acf8", Type = SctType.Acf };
+    static readonly ScopeConfig Acf8 = C8 with { Name = "SCT 8\" f/10 aplanatic (ACF type)", Key = "acf8", Type = SctType.Acf, SecondaryScrews = Sec(13, 0.794) };
     static readonly ScopeConfig Edge8 = C8 with { Name = "SCT 8\" f/10 EdgeHD type", Key = "edge8", Type = SctType.Edge, Lens = LensGroup.Edge8, BafID = 46, PortD = 48 };
     static readonly ScopeConfig Edge11 = C11 with {
         Name = "SCT 11\" f/10 EdgeHD type", Key = "edge11", Type = SctType.Edge,
@@ -156,15 +158,15 @@ public sealed record ScopeConfig {
         Name = "SCT 10\" f/10 aplanatic (ACF type)", Key = "acf10", Type = SctType.Acf,
         D = 254, F = 2500, F1 = 508, B = 180, SecGap = 14, ObsD = 92, ObsLen = 11, SecD = 80, PriD = 266, HoleD = 60,
         BafID = 48, BafOD = 54, BafZ = 160, BafZ2 = -24, PortD = 48, PortZ = -52, SecPivot = 13, CorrT = 4.8,
-        SecondaryScrews = Sec(15),
+        SecondaryScrews = Sec(15, 0.794),
     };
     static readonly ScopeConfig Acf12 = C11 with {
         Name = "SCT 12\" f/10 aplanatic (ACF type)", Key = "acf12", Type = SctType.Acf,
         D = 304.8, F = 3048, F1 = 609.6, B = 200, SecGap = 16, ObsD = 104, ObsLen = 13, SecD = 92, PriD = 318, HoleD = 70,
         BafID = 56, BafOD = 62, BafZ = 185, BafZ2 = -27, PortD = 56, PortZ = -58, SecPivot = 15, CorrT = 5.5,
-        SecondaryScrews = Sec(17),
+        SecondaryScrews = Sec(17, 0.794),
     };
-    static readonly ScopeConfig Acf14 = C14 with { Name = "SCT 14\" f/10 aplanatic (ACF type)", Key = "acf14", Type = SctType.Acf, F = 3556, B = 220, ObsD = 120 };
+    static readonly ScopeConfig Acf14 = C14 with { Name = "SCT 14\" f/10 aplanatic (ACF type)", Key = "acf14", Type = SctType.Acf, F = 3556, B = 220, ObsD = 120, SecondaryScrews = Sec(19, 0.794) };
 
     /// <summary>The plugin presets (JS PRESETS), in the JS order.</summary>
     public static IReadOnlyDictionary<string, ScopeConfig> Presets { get; } = new[] {
@@ -224,8 +226,8 @@ public sealed class SctDesign {
         try { return lazy.Value; } catch { Cache.TryRemove(new KeyValuePair<string, Lazy<SctDesign>>(key, lazy)); throw; }
     }
 
-    /// <summary>Everything the design solve reads. The JS key has the same entries except ObsD (the plate solve
-    /// samples the pupil from the obstruction outwards) and the edge design override.</summary>
+    /// <summary>Everything the design solve reads (the plate solve samples the pupil from the obstruction outwards, so
+    /// ObsD is part of it), as the key of design() in the JS.</summary>
     internal static string CacheKey(ScopeConfig sc) {
         var b = new StringBuilder();
         void N(double? v) => b.Append(v.HasValue ? v.Value.ToString("R", CultureInfo.InvariantCulture) : "null").Append(',');
@@ -256,7 +258,7 @@ public sealed class SctDesign {
     /// <summary>Solves the design (uncached; use <see cref="For"/>). The neutral zone gives the plate a weak positive
     /// power that the secondary magnifies (m^2): mirror spacing and secondary radius are re-solved so that the focal
     /// length is F and the focus lies b behind the primary vertex. The sensor rotation is not part of the optics: the
-    /// solve runs with CamRot = 0 (the JS solves in the frame of sc.camRot, see the remark at DesignSolver).</summary>
+    /// solve runs with CamRot = 0.</summary>
     public static SctDesign Solve(ScopeConfig sc) {
         if (sc.Type == SctType.Edge && sc.Lens == null) throw new ArgumentException("an edge type scope needs a lens group", nameof(sc));
         sc = sc.CamRot == 0 ? sc : sc with { CamRot = 0 };
@@ -306,10 +308,7 @@ public sealed class SctDesign {
 }
 
 /// <summary>Damped least squares on traced rays for the plate (and the conic / the lenses).
-/// Remark on the JS: its residuals are sensor coordinates and its efl is |M[0]| of the plate scale, both in the frame
-/// of sc.camRot, so a JS design solved for a rotated camera comes out different (camRot = 30 deg: the solve holds
-/// |M[0]| = efl cos 30 at F, d comes out 10.7 mm longer). Its cache key also lacks camRot and obsD, so which design a
-/// JS scope gets depends on what was computed first. The port solves with CamRot = 0 and keys on ObsD.</summary>
+/// The residuals are sensor coordinates, so the solve runs with CamRot = 0 (as design() in the JS).</summary>
 sealed class DesignSolver {
     internal enum Par { A4, A6, ZImg, K2, C0, C1, C2, C3, D, R2 }
     static readonly double[] Scale = { 1e-9, 1e-14, 1, 0.1, 1e-3, 1e-3, 1e-3, 1e-3, 1, 1 };
@@ -972,9 +971,9 @@ public sealed class SCTelescope {
         return _ps = new PlateScaleInfo(m, new[] { m[3] / det, -m[1] / det, -m[2] / det, m[0] / det });
     }
 
-    /// <summary>Effective focal length of the aligned design (mm), as the JS computes it: |M[0]| of the plate scale,
-    /// which is F |cos camRot| for a rotated camera.</summary>
-    public double Efl => Math.Abs(PlateScale().M[0]);
+    /// <summary>Effective focal length of the aligned design (mm): sqrt |det M| of the plate scale, independent of the
+    /// sensor rotation.</summary>
+    public double Efl { get { var m = PlateScale().M; return Math.Sqrt(Math.Abs(m[0] * m[3] - m[1] * m[2])); } }
 
     /// <summary>Unit direction to the star whose chief ray lands at sensor position q (mm).</summary>
     public double[] DirectionFor(double[] q) {

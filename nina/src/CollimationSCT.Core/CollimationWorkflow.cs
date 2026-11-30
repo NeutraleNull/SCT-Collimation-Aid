@@ -1,8 +1,9 @@
 // Automatic measuring workflow (drives the focuser), taken over from the RC plugin.
 //
 //   Phase 1 "measure": the focuser alternates between +d and -d and integrates until the coma and the
-//     focal-plane tilt are known to Precision x their tolerance (seeing averages out with ~1/sqrt(time)), with
-//     at least MinPerSide and at most MaxPerSide usable frames per side.
+//     focal-plane tilt are known to Precision x their tolerance (seeing averages out with ~1/sqrt(time); the scale
+//     error of a large coma does not, so it is left out here), with at least MinPerSide and at most MaxPerSide usable
+//     frames per side. The maximum counts the frames of phase 1, not the (sliding) measurement window.
 //   Phase 2 "adjust": the focuser stays on the side the user started on while the secondary screws are being
 //     turned (one side gives the coma directly). Once the telescope has been calm for CalmFrames frames (the
 //     user is not touching it), the other side is taken in again ("refining"): the tilt and the astigmatism need
@@ -52,6 +53,7 @@ public sealed class CollimationWorkflow {
     public (int Done, int Total)? Progress { get; private set; }
     int _calm;
     int _last; // side of the last frame (0 = none yet)
+    int _seenPlus, _seenMinus; // usable frames per side since the start of phase 1
 
     public CollimationWorkflow(WorkflowMode mode = WorkflowMode.Auto, WorkflowOptions options = null) {
         _o = options ?? WorkflowOptions.Default;
@@ -72,6 +74,7 @@ public sealed class CollimationWorkflow {
         Refining = false;
         Progress = null;
         _last = 0;
+        _seenPlus = _seenMinus = 0;
     }
 
     /// <summary>"Neu vermessen": phase 1 at the same distance, same home side.</summary>
@@ -102,20 +105,22 @@ public sealed class CollimationWorkflow {
         _last = focus < 0 ? -1 : 1;
         var o = _o;
         if (Phase == WorkflowPhase.Measure) {
-            int n = countPlus + countMinus;
+            // usable frames of phase 1 per side (the window may hold fewer: it slides)
+            if (r.Stability?.Accept != false && (r.Stats == null || r.Stats.Used > 0)) { if (focus < 0) _seenMinus++; else _seenPlus++; }
+            int n = countPlus + countMinus, seen = _seenPlus + _seenMinus;
             bool both = r.MeasMode == "both";
-            // errors as in the JS meas object (floors already applied by the session)
+            // statistical errors (fit and seeing floor; the scale error of a large coma does not fall with time)
             double E(double[] e) => e != null ? Hyp(e[0], e[1]) : double.PositiveInfinity;
             var tol = r.Tol;
             // frames still needed: errors fall with 1/sqrt(n)
             double f = both && tol != null
-                ? Math.Max(1, Math.Max(Sq(E(r.EComa) / (o.Precision * tol.Coma)), Sq(E(r.ET) / (o.Precision * tol.T))))
+                ? Math.Max(1, Math.Max(Sq(E(r.EComaFit ?? r.EComa) / (o.Precision * tol.Coma)), Sq(E(r.ET) / (o.Precision * tol.T))))
                 : double.PositiveInfinity;
             double need = n * f; // NaN for n = 0 (JS shows NaN there; here the minimum)
             int total = (int)Math.Min(2 * o.MaxPerSide, Math.Max(2 * o.MinPerSide, double.IsNaN(need) ? 0 : Math.Ceiling(need)));
-            Progress = (Math.Min(n, total), total);
+            Progress = (Math.Min(seen, total), total);
             bool enough = Math.Min(countPlus, countMinus) >= o.MinPerSide && both;
-            if (enough && (f <= 1 || Math.Min(countPlus, countMinus) >= o.MaxPerSide)) { Phase = WorkflowPhase.Adjust; Progress = null; _calm = 0; }
+            if (enough && (f <= 1 || Math.Min(_seenPlus, _seenMinus) >= o.MaxPerSide)) { Phase = WorkflowPhase.Adjust; Progress = null; _calm = 0; }
             return;
         }
         // phase 2: count calm frames; touching the telescope ends the excursions to the other side

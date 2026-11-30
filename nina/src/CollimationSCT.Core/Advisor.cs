@@ -71,9 +71,12 @@ public static class AdvisorTexts {
                 ["focus.noDonuts"] = p => $"Keine auswertbaren Donuts. Defokus prüfen, etwa {p.S("target")}, und ein Feld mit einzeln stehenden Sternen wählen.",
                 ["focus.noStars"] = _ => "Keine Sterne erkannt. Wolken, Belichtung und Fokus prüfen.",
                 ["focus.tooSmall"] = p => $"Donuts zu klein (Radius {p.S("radius")} px): {(p.Is("outwards") ? "weiter rausfahren (extrafokal)" : "weiter reinfahren (intrafokal)")}, etwa auf {p.S("target")}.",
+                ["focus.tooSmallAny"] = p => $"Donuts zu klein (Radius {p.S("radius")} px): weiter defokussieren, etwa {p.S("target")} vom Fokus.",
                 ["focus.overlap"] = p => $"Viele Donuts überlappen oder sind beschnitten ({p.S("loss")} %): {(p.Is("outwards") ? "etwas reinfahren" : "etwas rausfahren")}, etwa auf {p.S("target")}.",
+                ["focus.overlapAny"] = p => $"Viele Donuts überlappen oder sind beschnitten ({p.S("loss")} %): etwas weniger defokussieren, etwa {p.S("target")} vom Fokus.",
                 ["focus.ok"] = p => $"Defokus passt (Donut-Radius {p.S("radius")} px).",
                 ["focus.tooLarge"] = p => $"Donuts größer als nötig (Radius {p.S("radius")} px): {(p.Is("outwards") ? "etwas reinfahren" : "etwas rausfahren")}, etwa {p.S("target")} reicht und lässt mehr Sterne ohne Überlappung zu.",
+                ["focus.tooLargeAny"] = p => $"Donuts größer als nötig (Radius {p.S("radius")} px): etwas weniger defokussieren; etwa {p.S("target")} vom Fokus reicht und lässt mehr Sterne ohne Überlappung zu.",
                 ["meas.single"] = _ => "Eine Fokusseite: Die Koma wird direkt gemessen, das reicht für den Fangspiegel (der Schatten des Fangspiegelhalters wandert kaum). Bildfeldkippung und Astigmatismus brauchen beide Fokusseiten.",
                 ["meas.manual"] = _ => "Ohne Fokussierer kennt das Plugin die Fokusseite nicht und misst nur die Koma – für den Fangspiegel genügt das. Für Bildfeldkippung und Astigmatismus einen Fokussierer in N.I.N.A. verbinden.",
                 ["meas.both"] = _ => "Beide Fokusseiten im Messfenster: Koma, Bildfeldkippung und Astigmatismus.",
@@ -94,9 +97,12 @@ public static class AdvisorTexts {
                 ["focus.noDonuts"] = p => $"No usable donuts. Check the defocus, about {p.S("target")}, and pick a field with well separated stars.",
                 ["focus.noStars"] = _ => "No stars detected. Check clouds, exposure and focus.",
                 ["focus.tooSmall"] = p => $"Donuts too small (radius {p.S("radius")} px): {(p.Is("outwards") ? "move further out (extrafocal)" : "move further in (intrafocal)")}, to about {p.S("target")}.",
+                ["focus.tooSmallAny"] = p => $"Donuts too small (radius {p.S("radius")} px): defocus further, to about {p.S("target")} from focus.",
                 ["focus.overlap"] = p => $"Many donuts overlap or are clipped ({p.S("loss")} %): {(p.Is("outwards") ? "move in a little" : "move out a little")}, to about {p.S("target")}.",
+                ["focus.overlapAny"] = p => $"Many donuts overlap or are clipped ({p.S("loss")} %): defocus a little less, to about {p.S("target")} from focus.",
                 ["focus.ok"] = p => $"Defocus is fine (donut radius {p.S("radius")} px).",
                 ["focus.tooLarge"] = p => $"Donuts larger than needed (radius {p.S("radius")} px): {(p.Is("outwards") ? "move in a little" : "move out a little")}; about {p.S("target")} is enough and leaves more stars without overlap.",
+                ["focus.tooLargeAny"] = p => $"Donuts larger than needed (radius {p.S("radius")} px): defocus a little less; about {p.S("target")} from focus is enough and leaves more stars without overlap.",
                 ["meas.single"] = _ => "One focus side: the coma is measured directly, which is all the secondary needs (the shadow of the secondary holder hardly moves). Focal-plane tilt and astigmatism need both focus sides.",
                 ["meas.manual"] = _ => "Without a focuser the plugin cannot tell the focus sides apart and measures the coma only – enough for the secondary. Connect a focuser in N.I.N.A. for the focal-plane tilt and the astigmatism.",
                 ["meas.both"] = _ => "Both focus sides in the measurement window: coma, focal-plane tilt and astigmatism.",
@@ -175,11 +181,16 @@ public static class Advisor {
         double MmFor(double rPx) => 2 * ctx.N * rPx * ctx.PixMM;
         int side = double.IsNaN(ctx.FocusNow) || ctx.FocusNow == 0 ? 1 : Math.Sign(ctx.FocusNow);
         bool outwards = side > 0;
-        string Fmt(double mm) => (side > 0 ? "+" : "−") + Num(mm, 1) + " mm";
+        // without a focuser the side is not known: no direction, no sign, and nothing the plugin could apply itself
+        bool sided = ctx.SidesKnown;
+        string Fmt(double mm) => (sided ? (side > 0 ? "+" : "−") : "") + Num(mm, 1) + " mm";
+        string Dir(string id) => sided ? id : id + "Any";
+        TipParams Side(TipParams p) { if (sided) p["outwards"] = outwards; return p; }
+        TipAction Defocus(double mm) => sided ? new TipAction { DefocusMM = mm } : null;
 
         if (ctx.NearFocus) {
             var t = MmFor(rMin * 1.4);
-            Say("focus.inFocus", "Fokus", "warn", new TipParams { ["target"] = Fmt(t) }, new TipAction { DefocusMM = t });
+            Say("focus.inFocus", "Fokus", "warn", new TipParams { ["target"] = Fmt(t) }, Defocus(t));
             return tips;
         }
         // deviation from JS: without any frame (all dropped by the shake protection) there is nothing to judge
@@ -196,20 +207,20 @@ public static class Advisor {
             // no donut measured in these frames: radius and S/N are unknown
             if (blobs > 0) {
                 var t = MmFor(rMin * 1.4);
-                Say("focus.noDonuts", "Fokus", "warn", new TipParams { ["target"] = Fmt(t) }, new TipAction { DefocusMM = t });
+                Say("focus.noDonuts", "Fokus", "warn", new TipParams { ["target"] = Fmt(t) }, Defocus(t));
             } else Say("focus.noStars", "Fokus", "warn");
         } else if (R < rMin) {
             var t = MmFor(rMin * 1.2);
-            Say("focus.tooSmall", "Fokus", "warn", new TipParams { ["radius"] = AdvisorTexts.Fixed(R, 0), ["outwards"] = outwards, ["target"] = Fmt(t) }, new TipAction { DefocusMM = t });
+            Say(Dir("focus.tooSmall"), "Fokus", "warn", Side(new TipParams { ["radius"] = AdvisorTexts.Fixed(R, 0), ["target"] = Fmt(t) }), Defocus(t));
         } else if (loss > MaxLossFrac || used < MinDonuts) {
             if (R > 1.8 * rMin) {
                 var t = Math.Max(MmFor(rMin * 1.2), defocus * 0.7);
-                Say("focus.overlap", "Fokus", "warn", new TipParams { ["loss"] = AdvisorTexts.Round(loss * 100), ["outwards"] = outwards, ["target"] = Fmt(t) }, new TipAction { DefocusMM = t });
+                Say(Dir("focus.overlap"), "Fokus", "warn", Side(new TipParams { ["loss"] = AdvisorTexts.Round(loss * 100), ["target"] = Fmt(t) }), Defocus(t));
             } else Say("focus.ok", "Fokus", "ok", new TipParams { ["radius"] = AdvisorTexts.Fixed(R, 0) });
         } else if (R > 2.5 * rMin) {
             // simulation (f/3.75, 2" seeing): radius 44 px gave a 3x worse tilt than 18-27 px
             var t = MmFor(rMin * 1.6);
-            Say("focus.tooLarge", "Fokus", "info", new TipParams { ["radius"] = AdvisorTexts.Fixed(R, 0), ["outwards"] = outwards, ["target"] = Fmt(t) }, new TipAction { DefocusMM = t });
+            Say(Dir("focus.tooLarge"), "Fokus", "info", Side(new TipParams { ["radius"] = AdvisorTexts.Fixed(R, 0), ["target"] = Fmt(t) }), Defocus(t));
         } else Say("focus.ok", "Fokus", "ok", new TipParams { ["radius"] = AdvisorTexts.Fixed(R, 0) });
 
         // ---- measurement mode (which focus positions have been measured) ----

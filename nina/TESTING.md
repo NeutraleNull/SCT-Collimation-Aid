@@ -27,15 +27,16 @@ If N.I.N.A. crashes or freezes, that is the most important finding. Please repor
 
 ## Step 2: Telescope and screw positions (5 minutes, at the telescope)
 1. Choose your telescope in the options; the line below the list shows the model and warns if N.I.N.A.'s focal length does not fit. With a reducer, enter its factor.
-2. Defocus inwards (intrafocal) on a bright star.
+2. Defocus well inwards (intrafocal) on a bright star: 6 mm or more, 9 mm on 11–14″ tubes (a strong coma distorts a small donut and with it the angle).
 3. Hold a hand in front of the aperture at secondary screw 1: the shadow in the donut points to where screw 1 is in the image. Note the angle (0° = top, clockwise) and enter it in the options. Repeat at screw 2: does it follow clockwise?
-4. Check the direction once: tighten screw 1 by a few degrees. Does the plugin's advice ask you to loosen it by about that much? If it asks you to tighten further, untick “tightening pulls it towards the sky”.
+4. Check the direction once, with “tighten only” off (balanced turns): note the advice, tighten screw 1 by about 10°, click **Turned** and wait for the new advice. Compared with before, it should loosen screw 1 by about 2/3 of that more (about 7°) and tighten the other two by about 1/3 each more (about 3°): balanced turns undo a tilt without moving the focus. If it advises tightening screw 1 further, untick “tightening pulls it towards the sky”.
+5. The screw positions are positions in the image: if you rotate the camera, do the hand test again.
 
 ## Step 3: Under the sky
 1. Rich star field with stars out to the corners, focus, **Start**.
-   - With a focuser it runs **automatically**: probing, then phase 1 alternates intra/extra (about 1 minute), then the focuser stays on one side for adjusting.
-   - Without a focuser, defocus about 3 mm to either side yourself.
-2. Follow the screw list. **↻ tighten / ↺ loosen**; the turns are small (one tolerance ≈ 2°). The plugin discards shaking frames and restarts after each turn by itself. Goal: the coma shows “✓ Within tolerance”, the banner turns green.
+   - With a focuser it runs **automatically**: probing, then phase 1 alternates intra/extra until coma and tilt are known well enough (1–2 minutes, at most 12 frames per side), then the focuser stays on one side for adjusting.
+   - Without a focuser, defocus about 4 mm to either side yourself.
+2. Follow the screw list. **↻ tighten / ↺ loosen**; the turns are small (one tolerance ≈ 3°). The plugin discards shaking frames, and a larger turn shifts the star field, after which the measurement restarts by itself; after a small turn or a tilter turn click **Turned**. Goal: the coma shows “✓ Within tolerance”, the banner turns green.
 3. Of interest to us:
    - Does the display converge when you follow the recommendations? How many rounds?
    - Are the directions right (does the coma get smaller)?
@@ -50,7 +51,7 @@ If N.I.N.A. crashes or freezes, that is the most important finding. Please repor
 - **N.I.N.A. log** of the session: `%LOCALAPPDATA%\NINA\Logs\` (newest file)
 - Screenshots of the panel (and of the options page for problems)
 - Telescope (type, aperture, focal length, reducer), camera and binning, focuser (on the focus knob or external), tilter
-- Optional, for the analysis: a few intrafocal and extrafocal FITS images (2–4 s each, ±3 mm), before and after a turned screw
+- Optional, for the analysis: a few intrafocal and extrafocal FITS images (2–4 s each, ±4 mm), before and after a turned screw
 
 ## Known limitations
 - Only checked in simulation; real data are the next step.

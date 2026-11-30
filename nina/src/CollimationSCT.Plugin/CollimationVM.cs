@@ -46,7 +46,11 @@ public class CollimationVM : DockableVM {
     string _scopeKey;
     ScopeConfig _lastScope;
     BitmapSource _lastPreviewSource;
-    volatile bool _resetRequested, _flipRequested, _remeasureRequested, _distanceChanged;
+    volatile bool _resetRequested, _flipRequested, _remeasureRequested, _distanceChanged, _focusDirChanged;
+
+    /// <summary>How far outside focus the manual workflow starts (the hint asks for it): the manual defocus setting,
+    /// else the defocus distance (mm, positive).</summary>
+    double ManualStartDistanceMM => Math.Abs(Settings.ManualDefocusMM) > 0 ? Math.Abs(Settings.ManualDefocusMM) : Math.Max(0.5, Settings.DefocusMM);
     int _resetNoteFrames;
     Func<string, string> _statusFn = l => Strings.Get(l, "stReady");
 
@@ -118,6 +122,8 @@ public class CollimationVM : DockableVM {
                 (FlipCommand as RelayCommand)?.NotifyCanExecuteChanged();
                 if (!IsRunning) { UpdateWorkflowTexts(); UpdateFlow(); }
             }
+            if (e.PropertyName is nameof(PluginSettings.StepsIncreaseOutwards) && IsRunning) _focusDirChanged = true;
+            if (e.PropertyName is null or nameof(PluginSettings.TightenTowardsSky) or nameof(PluginSettings.TightenOnly)) RaisePropertyChanged(nameof(FooterText));
             if (e.PropertyName is null or nameof(PluginSettings.HasTilter)) {
                 RaisePropertyChanged(nameof(TilterVisible));
                 // another target: the calibration and the advice refer to the old one, measure both sides again
@@ -128,6 +134,7 @@ public class CollimationVM : DockableVM {
 
     void OnLanguageChanged() => Guarded(() => {
         Title = S["title"];
+        RaisePropertyChanged(nameof(FooterText));
         UpdateFlow();
         RaisePropertyChanged(nameof(StatusText));
         OpticsText = Optics != null ? S.F("optics", Optics.Describe(S.Lang), _captureBin) : S["opticsInit"];
@@ -190,7 +197,7 @@ public class CollimationVM : DockableVM {
             var lang = S.Lang;
             bool auto = IsRunning ? _workflow?.IsAuto == true : AutoActive;
             bool hasFocuser = HasFocuserNow;
-            string dist = Fmt(Math.Abs(Settings.ManualDefocusMM) > 0 ? Math.Abs(Settings.ManualDefocusMM) : Settings.DefocusMM, lang);
+            string dist = Fmt(ManualStartDistanceMM, lang);
             string other = Fmt(-(CurrentFocusMM == 0 ? Settings.ManualDefocusMM : CurrentFocusMM), lang);
             int step, kind; // kind 0: your turn, 1: hands off, 2: done
             string hint; bool done = false;
@@ -258,6 +265,9 @@ public class CollimationVM : DockableVM {
 
     string _modeText = "–"; public string ModeText { get => _modeText; private set { _modeText = value; RaisePropertyChanged(); } }
     string _focusText = "–"; public string FocusText { get => _focusText; private set { _focusText = value; RaisePropertyChanged(); } }
+    /// <summary>The note under the screw lists: what tightening does and the turn mode, as set in the options.</summary>
+    public string FooterText => string.Join(" ", S["footerTurn"], S[Settings.TightenTowardsSky ? "footerSky" : "footerPush"],
+                                            S[Settings.TightenOnly ? "footerOnly" : "footerBalanced"], S["footerNever"]);
     string _comaText = "–"; public string ComaText { get => _comaText; private set { _comaText = value; RaisePropertyChanged(); } }
     string _comaFreeText = "–"; public string ComaFreeText { get => _comaFreeText; private set { _comaFreeText = value; RaisePropertyChanged(); } }
     string _sidesText = "–"; public string SidesText { get => _sidesText; private set { _sidesText = value; RaisePropertyChanged(); } }
@@ -397,11 +407,6 @@ public class CollimationVM : DockableVM {
         bool hasFocuser = foc.Connected;
         _runHasFocuser = hasFocuser;
         _frameErrors = 0;
-        int zero = Settings.FocusZeroPosition;
-        if (hasFocuser && (zero == 0 || Settings.Workflow == 0)) {
-            zero = foc.Position;
-            Settings.FocusZeroPosition = zero;
-        }
         // focuser step size: learned from the donut sizes the steps produce (FocusStepCalibrator). Probing starts
         // at half of N.I.N.A.'s autofocus step size; the driver's step size is only the first guess.
         int afStep = 0;
@@ -411,6 +416,15 @@ public class CollimationVM : DockableVM {
         _stepCal = new FocusStepCalibrator(probe, probe * 64, guessUm);
         // step size learned in an earlier run: go straight to ±defocus, the first frame confirms it
         if (Settings.LearnedStepUm > 0) _stepCal.Seed(Settings.LearnedStepUm);
+        // focus position (steps): the automatic run starts in focus. The manual run starts outside focus by about the
+        // defocus (the hint says so): the focus lies that far inwards. A position stored by an earlier run is stale
+        // (the focus moves with temperature and with every turn of the secondary).
+        int zero = Settings.FocusZeroPosition;
+        if (hasFocuser) {
+            int dir0 = Settings.StepsIncreaseOutwards ? 1 : -1;
+            zero = Settings.Workflow == 0 ? foc.Position : foc.Position - dir0 * _stepCal.StepsFor(ManualStartDistanceMM);
+            Settings.FocusZeroPosition = zero;
+        }
         _probeFailNotified = false; _autoDefocusChanges = 0; _binningClampNotified = false;
         // a new run in the automatic workflow is a new measurement: phase 1 around the (new) focus position
         bool auto = hasFocuser && Settings.Workflow == 0;
@@ -420,6 +434,9 @@ public class CollimationVM : DockableVM {
         // every run starts with an empty window and a fresh shake-protection history: between stop and start the screws
         // may have been turned without any frame showing it (RC plugin, VM test: old and new frames mixed in one fit)
         _session?.Reset();
+        // a side flip found in an earlier run is not carried over: the focuser setting may have been corrected since
+        _session?.ResetFocusSign();
+        _focusDirChanged = false;
         _remeasureRequested = false; _distanceChanged = false;
         RefreshWorkflowState();
         // the automatic plan moves the focuser away from best focus: put it back when the loop ends,
@@ -492,6 +509,12 @@ public class CollimationVM : DockableVM {
                 }
                 CurrentFocusMM = focusMM;
                 if (_resetRequested) { _resetRequested = false; _session?.Reset(); }
+                if (_focusDirChanged) {
+                    // the focuser direction setting changed: the frames so far carry the old sides
+                    _focusDirChanged = false;
+                    _session?.ResetFocusSign();
+                    _session?.ClearWindow();
+                }
 
                 // ---- capture ----
                 short bin = CaptureBinning(cam);
@@ -559,8 +582,10 @@ public class CollimationVM : DockableVM {
                     Notification.ShowWarning(S["nSidesSwappedFocuser"]);
                 }
                 _workflow.Update(res, session.AcceptedFrames(1), session.AcceptedFrames(-1), focusMM);
-                // learn the focuser step size from the measured donut size
-                if (hasFocuser && frameOutward != 0) {
+                // learn the focuser step size from the measured donut size: only in the automatic workflow, where the
+                // plugin knows where focus is (the manual zero is an assumption; learning from it would be circular, and
+                // a changing step size would give the same focuser position a new focus value in every frame)
+                if (auto && frameOutward != 0) {
                     _stepCal.Observe(frameOutward, FocusStepCalibrator.DefocusFromRadius(res.Stats?.MedR ?? double.NaN, scope.F / scope.D, session.PixMM));
                     // remember it for the next run (per profile), once measured frames back it up
                     if (_stepCal.Confirmed && Math.Abs(_stepCal.StepUm - Settings.LearnedStepUm) > 0.02 * _stepCal.StepUm) {
@@ -726,8 +751,11 @@ public class CollimationVM : DockableVM {
         if (preview != null) Preview = preview;
         bool inFocus = Math.Abs(r.Focus) < CollimationSession.NearFocusMM;
         double phys = r.Focus * r.FocusSign; // the session may have found the given sides swapped
-        FocusText = $"{Fmt(phys, lang)} " + (inFocus ? S["inFocus"] : phys > 0 ? S["extrafocal"] : S["intrafocal"]) +
-                    (r.FocusMeasured is double fm && !inFocus ? S.F("fromDonuts", Fmt(fm * r.FocusSign, lang)) : "");
+        // without a focuser the side is not known: the distance only
+        FocusText = _session?.SidesKnown == false
+            ? $"{Math.Abs(phys).ToString("0.00", Strings.CultureOf(lang))} mm {S["defocused"]}"
+            : $"{Fmt(phys, lang)} " + (inFocus ? S["inFocus"] : phys > 0 ? S["extrafocal"] : S["intrafocal"]) +
+              (r.FocusMeasured is double fm && !inFocus ? S.F("fromDonuts", Fmt(fm * r.FocusSign, lang)) : "");
         ModeText = r.MeasMode switch {
             "both" => S["modeBoth"],
             "single" => _session?.SidesKnown == false ? S["modeManual"] : S["modeSingle"],

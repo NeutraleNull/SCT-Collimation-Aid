@@ -94,4 +94,29 @@ public class CrossCheckTests {
         var adv = CollimationSolver.Correction(sc, new Dictionary<string, double> { ["sTiltX"] = ax, ["sTiltY"] = ay });
         Near(new[] { -60.0, 30, 30 }, adv.Secondary.Select(a => a.Deg).ToArray(), 1e-9, "undo");
     }
+
+    [Fact]
+    public void TurnErrorsComeFromTheCovariance() {
+        // screws at 90, -30, -150 deg; an isotropic error of the secondary tilt (0.1 mrad) is the same on every screw:
+        // 360 / pitch x radius x 0.1 mrad = 0.589 deg
+        var sc = Optics.ScopeConfig.Default with { SecondaryScrews = new Optics.Screws(13, 0.794, CollimationSolver.ScrewsFromImage(0), new[] { "1", "2", "3" }) };
+        var est = new Estimate { Controls = new[] { "sTiltX", "sTiltY" }, Cov = new[] { new[] { 1e-8, 0 }, new[] { 0, 1e-8 } } };
+        est.Est["sTiltX"] = 2e-4; est.Est["sTiltY"] = -1e-4;
+        var adv = CollimationSolver.Correction(sc, est.Est);
+        CollimationSession.TurnErrors(sc, est, adv, TurnMode.Balanced, true, 1);
+        double one = 360 / 0.794 * 13 * 1e-4;
+        Near(new[] { one, one, one }, adv.Secondary.Select(a => a.ErrDeg).ToArray(), 1e-9, "balanced turn errors");
+        // tighten only: the kept screw does not turn (no error), the others turn by their difference to it (chord sqrt 3)
+        var only = CollimationSolver.Correction(sc, est.Est, TurnMode.TightenOnly);
+        CollimationSession.TurnErrors(sc, est, only, TurnMode.TightenOnly, true, 1);
+        int keep = Enumerable.Range(0, 3).Single(i => Math.Abs(only.Secondary[i].Deg) < 1e-12);
+        for (int i = 0; i < 3; i++) Near(i == keep ? 0 : one * Math.Sqrt(3), only.Secondary[i].ErrDeg, 1e-9, $"tighten-only error {i}");
+        // a correlated error (only along one axis) shows on the screws in proportion to their lever on that axis
+        var axis = new Estimate { Controls = est.Controls, Cov = new[] { new[] { 1e-8, 0 }, new[] { 0, 0.0 } } };
+        axis.Est["sTiltX"] = 2e-4; axis.Est["sTiltY"] = -1e-4;
+        var a2 = CollimationSolver.Correction(sc, axis.Est);
+        CollimationSession.TurnErrors(sc, axis, a2, TurnMode.Balanced, true, 1);
+        var angles = sc.SecondaryScrews.Angles;
+        Near(angles.Select(d => one * Math.Abs(Math.Sin(d * Math.PI / 180))).ToArray(), a2.Secondary.Select(a => a.ErrDeg).ToArray(), 1e-9, "one-axis turn errors");
+    }
 }

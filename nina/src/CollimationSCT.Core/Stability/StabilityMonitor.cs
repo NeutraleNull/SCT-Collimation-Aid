@@ -23,8 +23,8 @@ public sealed record StabilityOptions {
     /// <summary>Field shift between consecutive frames that still counts as steady ("). Common image motion of
     /// 2 s frames in 2" seeing plus mount jitter: ~1" (up to ~2"); unguided tracking adds a little.</summary>
     public double SteadyArcsec { get; init; } = 3.0;
-    /// <summary>Shift vs. the last steady frame that means "mirror moved" -> restart ("). A screw turned by 1 deg
-    /// shifts the field by ~10" (primary, f/3.75); smaller turns change the collimation negligibly.</summary>
+    /// <summary>Shift vs. the last steady frame that means "mirror moved" -> restart ("). A secondary screw turned by
+    /// 1 deg shifts the field by 5-8" (M3 x 0.5 screws, 8"-11" SCT), about a third of a coma tolerance.</summary>
     public double JumpArcsec { get; init; } = 6.0;
     /// <summary>Smear (FrameStats.EdgeSmear, px) counts if this much above the steady baseline ...
     /// Steady frames: ~0.05 px; one 2 s frame while the telescope is touched (8" wobble): ~0.7 px.</summary>
@@ -109,6 +109,7 @@ public sealed class StabilityMonitor {
     readonly Dictionary<string, Ref> _last = new();          // focus key -> latest frame at that focus
     readonly Dictionary<string, Ref> _anchor = new();        // focus key -> latest frame that was used
     readonly Dictionary<string, List<double>> _base = new(); // focus key -> smear values of recent steady frames
+    readonly List<double> _raw = new();                      // smear of the last frames, accepted or not
     int _n;                                                  // frame counter
     int _settled;
     bool _disturbed, _jump;
@@ -121,7 +122,7 @@ public sealed class StabilityMonitor {
     public StabilityOptions Options => _o;
 
     public void Reset() {
-        _last.Clear(); _anchor.Clear(); _base.Clear();
+        _last.Clear(); _anchor.Clear(); _base.Clear(); _raw.Clear();
         _n = 0;
         _settled = _o.SettleFrames;
         _disturbed = false; _jump = false;
@@ -142,8 +143,14 @@ public sealed class StabilityMonitor {
         // smear baseline of steady frames at this focus (median of the last 6); the first frame at a new focus is judged
         // against the frames of the other focus positions (the seeing smears both sides alike)
         double Med(IEnumerable<double> v) { var a = v.OrderBy(x => x).ToList(); return a.Count > 0 ? a[a.Count >> 1] : double.NaN; }
-        double bas = _base.TryGetValue(key, out var bl) && bl.Count > 0 ? Med(bl) : _base.Count > 0 ? Med(_base.Values.SelectMany(x => x)) : 0.05;
+        // Before any frame was accepted there is no baseline: then the smear of the last frames is taken. A smear that stays
+        // the same is the telescope's own (a strongly comatic field broadens all rims to one side, ~0.7 px on an EdgeHD with
+        // 15 tolerances of coma), not a shake; with a fixed guess of 0.05 px such a field was rejected for ever.
+        double bas = _base.TryGetValue(key, out var bl) && bl.Count > 0 ? Med(bl)
+                   : _base.Count > 0 ? Med(_base.Values.SelectMany(x => x))
+                   : _raw.Count > 0 ? Med(_raw) : 0.05;
         if (!double.IsFinite(bas)) bas = 0.05;
+        if (double.IsFinite(frame.Smear)) { _raw.Add(frame.Smear); if (_raw.Count > 3) _raw.RemoveAt(0); }
         double smearMargin = Math.Max(o.SmearPx, o.SmearArcsec / asp);
         bool smear = double.IsFinite(frame.Smear) && frame.Smear > bas + smearMargin && frame.Smear > o.SmearFactor * bas;
         // no consistent shift although both frames have stars: the field changed completely

@@ -4,7 +4,7 @@
 
 Kollimiert ein Schmidt-Cassegrain (klassisches SCT, Meade ACF, Celestron EdgeHD) an defokussierten Sternen im ganzen Feld, im Livebild der Astrokamera. Es zeigt die Drehungen der drei Fangspiegelschrauben in Grad, live während du drehst, und die eines Kamera-Tilters, falls einer vorhanden ist. Für **N.I.N.A. 3.2** (stabil, .NET 8). Das Plugin hat eine eigene Identität (GUID, Plugin-Ordner `SCT-Kollimation`, HTTP-Port 1892) und läuft neben dem Newton- und dem RC-Plugin.
 
-> **Stand: Testversion.** Der Messkern ist gegen die JavaScript-Referenz der Machbarkeitsstudie getestet ([docs/method.md](../docs/method.md), englisch). Das Plugin lief in N.I.N.A. 3.2 unter Windows mit Simulatoren (Kamera im Verzeichnismodus mit simulierten SCT-Bildern, ASCOM-Fokussierer). An einem echten Teleskop lief es noch nicht.
+> **Stand: Testversion.** Der Messkern ist gegen die JavaScript-Referenz der Machbarkeitsstudie getestet ([docs/methode.md](../docs/methode.md)) und lief in einer Schleife gegen den Simulator: Zwei Runden aus Empfehlung und Drehen brachten 102 von 104 simulierten Teleskopen aus 13 Typen unter eine halbe Toleranz Koma (dort Abschnitt 8). Das Plugin lief in N.I.N.A. 3.2 unter Windows mit Simulatoren (Kamera im Verzeichnismodus mit simulierten SCT-Bildern, ASCOM-Fokussierer). An einem echten Teleskop lief es noch nicht.
 
 <p align="center">
   <img src="../docs/images/nina-panel-adjust-de.png" width="640" alt="Das Panel SCT-Kollimation in N.I.N.A. beim Justieren: gelbes Banner, Sternfeld mit Koma-Pfeil und komafreiem Punkt, die Urteile für Koma und Kippung und die Drehungen der drei Fangspiegelschrauben">
@@ -18,8 +18,11 @@ Die klassische Methode zentriert einen Stern und macht seinen Donut konzentrisch
 
 ## Installation
 
-1. Plugin bauen (siehe Entwicklung) oder, sobald das Projekt ein Repository hat, ein CI-Artefakt „SCT-Kollimation-ci-…“ nehmen.
-2. `CollimationSCT.dll`, `CollimationSCT.Core.dll` (und die `.pdb`-Dateien) nach `%LOCALAPPDATA%\NINA\Plugins\3.0.0\SCT-Kollimation\` kopieren.
+**Mit automatischen Updates** (sobald es einen Release gibt): in N.I.N.A. unter **Optionen → Allgemein → Plugin-Repositories → +** die Adresse `https://neutralenull.github.io/SCT-Collimation-Aid/nina` eintragen, dann **Plugins → Verfügbar → SCT-Kollimation → Installieren** und N.I.N.A. neu starten.
+
+**Von Hand:**
+1. `SCTKollimation-X.Y.Z.zip` aus den [Releases](https://github.com/NeutraleNull/SCT-Collimation-Aid/releases) laden, oder das CI-Artefakt „SCT-Kollimation-ci-…“ eines Builds im Reiter [Actions](https://github.com/NeutraleNull/SCT-Collimation-Aid/actions), oder das Plugin selbst bauen (siehe Entwicklung).
+2. Den Inhalt (`CollimationSCT.dll`, `CollimationSCT.Core.dll` und die `.pdb`-Dateien) nach `%LOCALAPPDATA%\NINA\Plugins\3.0.0\SCT-Kollimation\` kopieren.
 3. N.I.N.A. neu starten. Im Reiter „Bildaufnahme“ öffnet das Symbol links neben „Info“ das Panel **SCT-Kollimation**.
 
 Testanleitung: [TESTEN.md](TESTEN.md).
@@ -28,23 +31,23 @@ Testanleitung: [TESTEN.md](TESTEN.md).
 
 <img src="../docs/images/nina-options-de.png" width="640" alt="Die Optionsseite des Plugins: Teleskopauswahl mit dem Modell, für das sie steht, Optikwerte mit ihrer Quelle, die Fangspiegelschrauben mit Richtung und Drehart, Tilter, Messung">
 
-- **Teleskop:** Celestron C6, C8, C9.25, C11, C14; EdgeHD 8″, 9.25″, 11″, 14″; Meade ACF 8″, 10″, 12″, 14″. Oder ein klassisches bzw. aplanatisches SCT aus Öffnung und Brennweite in N.I.N.A. „Automatisch“ nimmt das klassische SCT mit N.I.N.A.s Öffnung. Der Typ bestimmt Feldkoma, Bildfeldwölbung und Empfindlichkeit des Fangspiegels. Die Designs sind aus den veröffentlichten Daten nachgerechnet (Öffnung, Brennweite, Obstruktion; Hauptspiegel f/2, beim 9.25″ f/2,5). Einen falschen Typ meldet der Assistent („Feldkoma passt nicht“).
+- **Teleskop:** Celestron C6, C8, C9.25, C11, C14; EdgeHD 8″, 9.25″, 11″, 14″; Meade ACF 8″, 10″, 12″, 14″. Oder ein klassisches bzw. aplanatisches SCT aus Öffnung und Brennweite in N.I.N.A. „Automatisch“ nimmt das klassische SCT mit N.I.N.A.s Öffnung. Der Typ bestimmt Feldkoma, Bildfeldwölbung und Empfindlichkeit des Fangspiegels. Die Designs sind aus den Nenndaten nachgerechnet (Öffnung, Brennweite f/10 bzw. f/11, Obstruktion; Hauptspiegel f/2, beim 9.25″ f/2,5). Das EdgeHD-Whitepaper von Celestron nennt native Brennweiten, die einige Prozent abweichen (EdgeHD 8: 2125 mm, f/10,5); um so viel ändern sich Toleranzen und Drehungen. Einen falschen Typ meldet der Assistent („Feldkoma passt nicht“).
 - **Optik aus N.I.N.A.:** Brennweite und Öffnungsverhältnis aus dem Profil, Pixelgröße aus dem Kameratreiber; jeder Wert ist überschreibbar (0 = N.I.N.A.). Mit **Reducer** (z. B. f/6,3) dessen Faktor eintragen (0,63). Das Plugin bildet den Sensor dann in die Brennebene des Teleskops ab (Näherung: reiner Maßstab). Die Feldkoma, die der Reducer ändert, wird gemessen, nicht modelliert.
-- **Fangspiegelschrauben, so wie sie im Bild liegen:** Lage von Schraube 1 (0° = oben, im Uhrzeigersinn), ob 2 und 3 im Uhrzeigersinn folgen, Radius (0 = Wert des Teleskops), Gewindesteigung (0,794 mm = 32 Gänge pro Zoll).
+- **Fangspiegelschrauben, so wie sie im Bild liegen:** Lage von Schraube 1 (0° = oben, im Uhrzeigersinn), ob 2 und 3 im Uhrzeigersinn folgen, Radius (0 = Wert des Teleskops), Gewindesteigung (0 = Wert des Teleskops: 0,5 mm für die M3-Schrauben aktueller Celestron-Tuben, 0,794 mm für 32 Gänge pro Zoll, bei Meade angenommen; andere Schrauben: deren Steigung eintragen). Die Lagen sind Lagen im Bild: Nach dem Drehen der Kamera den Handtest wiederholen.
   - **Festziehen zieht zum Himmel:** Standard bei Celestron, Meade und Bob's Knobs; für Druckschrauben abwählen.
   - **Nur festziehen:** Zwei Schrauben drehen, die dritte bleibt; der Fangspiegel wird nie gelockert. Der Fokus verschiebt sich dabei etwas.
-  - **Handtest:** Nach innen defokussieren (intrafokal) und eine Hand an Schraube 1 vor die Öffnung halten: Der Schatten erscheint in den Donuts in Richtung von Schraube 1. Winkel notieren, mit Schraube 2 wiederholen, um die Reihenfolge zu sehen.
+  - **Handtest:** Weit nach innen defokussieren (intrafokal, 6 mm oder mehr, bei 11–14″-Tuben 9 mm: Bei einem stark dejustierten Tubus verzerrt die Koma einen kleinen Donut, bei ±3 mm kann der Winkel 10–25° danebenliegen) und eine Hand an Schraube 1 vor die Öffnung halten: Der Schatten erscheint in den Donuts in Richtung von Schraube 1. Winkel notieren, mit Schraube 2 wiederholen, um die Reihenfolge zu sehen.
 - **Kamera-Tilter** (optional): Schrauben wie beim Fangspiegel. Ohne Tilter wird die Bildfeldkippung nur angezeigt.
-- **Fokussierer:** „steigende Schritte = rausfahren“. Ein umgekehrt laufender Fokussierer wird erkannt und korrigiert (Bildfeldwölbung und Halterschatten zeigen die Seite), mit Hinweis.
+- **Fokussierer:** „steigende Schritte = rausfahren“. Ein umgekehrt laufender Fokussierer wird ab der ersten Messung mit beiden Seiten erkannt (Bildfeldwölbung und Halterschatten zeigen die Seite) und korrigiert, mit Hinweis; in der Simulation jedes Mal (C8, C11, ACF 8, EdgeHD 8). Mit Reducer-Faktor wird die Wölbung nicht verwendet, dann bleibt nur der schwächere Halterschatten (nicht getestet).
 - **Binning** 1×1 bis 4×4 (Standard 2×2), **Seeing** für den Assistenten, **Auslegungs-Seeing** für die Toleranzen (Standard 2″), **HTTP-Schnittstelle** an/aus und Port (Standard **1892**).
 - **Sprache:** folgt der Sprache von N.I.N.A. (Deutsch oder Englisch).
 
 ## Bedienung
 
 1. Ein sternreiches Feld mit Sternen bis in die Ecken anfahren, scharfstellen, **Start** drücken. Führt die Montierung nicht nach, fragt das Plugin, ob es die Nachführung einschalten soll. Jeder Start beginnt mit einem leeren Messfenster.
-2. **Automatischer Ablauf** (braucht einen Fokussierer): Der Fokussierer tastet die Donutgröße ab. **Phase 1** wechselt dann zwischen ±Defokus (Standard ±3 mm, der Assistent korrigiert ihn), bis Koma und Kippung auf ein Viertel ihrer Toleranz bekannt sind. **Phase 2** hält den Fokussierer auf einer Seite, während du den Fangspiegel drehst. Eine Seite liefert die Koma direkt, denn der Halter sitzt an der Aperturblende und sein Schatten wandert kaum. Ist das Teleskop 3 Bilder lang ruhig, wird die andere Seite für die Kippung nachgemessen. „Neu vermessen“ startet Phase 1 neu.
+2. **Automatischer Ablauf** (braucht einen Fokussierer): Der Fokussierer tastet die Donutgröße ab. **Phase 1** wechselt dann zwischen ±Defokus (Standard ±4 mm: bei den 8″-Tuben ist der Komafehler weniger als halb so groß wie bei ±3 mm; der Assistent korrigiert ihn, bei den 11–14″-Tuben auf 5–8 mm), bis Koma und Kippung auf ein Viertel ihrer Toleranz bekannt sind, höchstens 12 Bilder je Seite. **Phase 2** hält den Fokussierer auf einer Seite, während du den Fangspiegel drehst. Eine Seite liefert die Koma direkt, denn der Halter sitzt an der Aperturblende und sein Schatten wandert kaum. Ist das Teleskop 3 Bilder lang ruhig, wird die andere Seite für die Kippung nachgemessen. „Neu vermessen“ startet Phase 1 neu.
 3. **Manuell mit Fokussierer:** Mit „Andere Fokusseite“ wechselst du zwischen den Seiten. **Ohne Fokussierer** (Fokusknopf): auf eine beliebige Seite defokussieren; das Plugin misst dann nur die Koma, und mehr braucht der Fangspiegel nicht.
-4. Die Schrauben nach der Liste drehen: **↻ festziehen / ↺ lösen**. Eine Toleranz Koma sind etwa **2° an einer Schraube**, die Drehungen sind also klein. Nie alle drei Schrauben gleichzeitig lösen. Der **Wackelschutz** verwirft Bilder, solange das Teleskop schwingt, und startet das Fenster nach einem Feldsprung neu.
+4. Die Schrauben nach der Liste drehen: **↻ festziehen / ↺ lösen**. Eine Toleranz Koma sind etwa **3° an einer Schraube** (2,6–4,1° je nach Teleskop), die Drehungen sind also klein. Nie alle drei Schrauben gleichzeitig lösen. Der **Wackelschutz** verwirft Bilder, solange das Teleskop schwingt, und startet das Fenster nach einem Feldsprung neu. Eine Drehung über etwa 1–1,5° versetzt das Sternfeld weit genug; nach einer kleineren Drehung oder am Tilter **Gedreht** klicken.
 
 **Spiegelshift:** Fokussiert das Teleskop durch Verschieben des Hauptspiegels, kann der Spiegel zwischen den Fokusseiten kippen. Eine Toleranz Koma entspricht etwa 60–80″ Bildversatz (Studie). Das Plugin vergleicht die Koma der beiden Seiten und den Bildversatz zwischen ihnen und warnt bei mehr als 0,75 Toleranzen Unterschied. Abhilfe: Spiegel arretieren und mit einem externen Fokussierer arbeiten, oder den Fokus immer aus derselben Richtung anfahren (Overshoot im Fokussierer).
 

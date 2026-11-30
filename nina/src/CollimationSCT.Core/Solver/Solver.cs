@@ -41,7 +41,7 @@ public sealed class Estimate {
 public sealed record ScrewAdvice(string Label, double AngleDeg, double MM, double Turns, double Deg) {
     public double ErrDeg { get; set; }
     /// <summary>Turns below this (deg) are not worth doing even with a tiny error bar (SCT: 1 coma tolerance is
-    /// about 2 deg of a secondary screw).</summary>
+    /// about 3 deg of a secondary screw with M3 x 0.5 threads).</summary>
     public const double MinUsefulTurnDeg = 0.5;
     /// <summary>A turn within its own error (or below <see cref="MinUsefulTurnDeg"/>): "leave it".</summary>
     public bool IsQuiet => Math.Abs(Deg) <= Math.Max(ErrDeg, MinUsefulTurnDeg);

@@ -111,6 +111,13 @@ public class SessionTests {
             Near(Arr(sce.GetProperty("extra").GetProperty("coma")), r.ComaExtra, 0.05 * r.Tol.Coma, "extrafocal coma vs JS");
             Near(Arr(sce.GetProperty("intra").GetProperty("coma")), r.ComaIntra, 0.05 * r.Tol.Coma, "intrafocal coma vs JS");
             Assert.True(r.SideComaDiffTol < Advisor.MirrorShiftTol);
+            // the sides are compared only from four frames per side on (fewer scatter by up to a tolerance)
+            var early = new CollimationSession(sc) { SeeingFwhmArcsec = 2 };
+            var fr = Frames(c, scenario);
+            SessionResult e = null;
+            for (int i = 0; i < 6; i++) e = early.AddFrame(fr[i].Data, fr[i].W, fr[i].H, fr[i].Focus, 2);
+            Assert.Equal("both", e.MeasMode);
+            Assert.Null(e.SideComaDiffTol);
             Assert.True(r.SideShiftArcsec < 2);
             Assert.DoesNotContain(r.TipsFor("en"), t => t.Id == "optics.mirrorShift");
             // with a tilter, the estimate includes the camera

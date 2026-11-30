@@ -385,7 +385,7 @@ public class OpticsTests {
         // sensor and mechanics outside the optics share it, the obstruction (sampled by the plate solve) does not
         Assert.Same(got[0], (sc with { Pixel = 5.94, Bin = 1, Nx = 6000, Ny = 4000, CamRot = 30, BafID = 41, Key = "x" }).Design);
         Assert.NotSame(got[0], (sc with { ObsD = 70 }).Design);
-        // the solve ignores the camera rotation (the JS solves in the rotated sensor frame, see DesignSolver)
+        // the solve ignores the camera rotation (as in the JS)
         var rot = SctDesign.Solve(sc with { CamRot = 30 });
         Assert.Equal(got[0].Sep, rot.Sep); Assert.Equal(got[0].A4, rot.A4);
         Assert.Throws<ArgumentException>(() => SctDesign.Solve(sc with { Type = SctType.Edge, Lens = null }));
