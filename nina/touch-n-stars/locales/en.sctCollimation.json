@@ -1,0 +1,147 @@
+{
+  "title": "SCT Collimation",
+  "start": "Start",
+  "stop": "Stop",
+  "notReachable": "The N.I.N.A. plugin \"SCT-Kollimation\" is not reachable. Is it installed and is its HTTP interface enabled (default port 1892)?",
+  "port": "Plugin port",
+  "retry": "Connect",
+  "error": "Error",
+  "focus": "Focuser",
+  "fromDonuts": "from donut size",
+  "mode": "Measurement",
+  "modes": {
+    "both": "both sides of focus: coma, tilt and astigmatism",
+    "single": "one side of focus: coma"
+  },
+  "frames": "frames",
+  "turned": "I turned a screw",
+  "otherSide": "Other side of focus",
+  "preview": "Live frame with donut fits, coma, coma-free point and tilt",
+  "scope": "Telescope",
+  "types": {
+    "classic": "classic SCT",
+    "acf": "aplanatic (ACF)",
+    "edge": "EdgeHD"
+  },
+  "coma": "Coma (length of the flare)",
+  "comaFree": "Coma-free point",
+  "comaFreeNone": "none (coma-free field)",
+  "tilt": "Focal-plane tilt",
+  "fieldAstig": "Astigmatism towards the edge (factory)",
+  "constantAstig": "Constant astigmatism (pinched optics?)",
+  "sideDiff": "Coma difference between the focus sides",
+  "sideDiffHint": "more than 0.75 tolerances: mirror shift",
+  "tol": "tolerance",
+  "assistant": "Measurement assistant",
+  "secondary": "Secondary",
+  "secondaryHint": "The three collimation screws of the secondary, drawn as they appear in the image. Tighten = clockwise; it pulls the secondary towards the sky at that screw (can be changed in the plugin options). One tolerance of coma is about 3°. Never loosen all three at once.",
+  "tilter": "Camera tilter",
+  "tilterHint": "Tighten = the tilter pushes the camera away from the telescope there.",
+  "measuring": "Measuring …",
+  "screwIn": "↻ tighten",
+  "screwOut": "↺ loosen",
+  "capture": "Capture",
+  "defocus": "Defocus ± mm",
+  "exposure": "Exposure s",
+  "binning": "Binning",
+  "save": "Save",
+  "optics": "Optics",
+  "sources": {
+    "nina": "N.I.N.A.",
+    "camera": "camera driver",
+    "override": "overridden",
+    "default": "default – please set"
+  },
+  "overrideTitle": "Override optics values",
+  "overrideHint": "Values come from N.I.N.A. (profile, camera driver). 0 = use the N.I.N.A. value. With a reducer, set its factor (e.g. 0.63): the plugin maps the sensor back into the focal plane of the telescope.",
+  "focalLength": "Focal length mm",
+  "fRatio": "f-ratio",
+  "pixelSize": "Pixel size µm",
+  "reducerFactor": "Reducer factor",
+  "remeasure": "Measure again",
+  "workflow": "Workflow",
+  "wfAuto": "Automatic (measure → adjust)",
+  "wfManual": "Manual (I move the focuser)",
+  "measureProgress": "Measuring progress",
+  "apply": "Apply",
+  "phase": {
+    "measure": "Phase 1: measuring {done}/{total}",
+    "measureSub": "focuser alternates inside and outside focus – please do not touch the telescope",
+    "adjust": "Phase 2: adjusting",
+    "adjustSub": "focuser stays at {focus} – turn the screws as shown",
+    "refining": "telescope calm: measuring the other focus side again",
+    "manual": "Manual",
+    "manualSub": "You drive the focuser yourself."
+  },
+  "stability": {
+    "stable": "Telescope steady",
+    "disturbed": "Telescope shaking – frame discarded",
+    "settling": "Telescope shaking – waiting to settle ({n}/{m})",
+    "shift": "star field shifted by {a}″",
+    "smear": "stars smeared",
+    "reset": "Movement detected – measurement restarted"
+  },
+  "areas": {
+    "Fokus": "Focus",
+    "Messung": "Measurement",
+    "Belichtung": "Exposure",
+    "Sternfeld": "Star field",
+    "Seeing": "Seeing",
+    "Optik": "Optics"
+  },
+  "tips": {
+    "exp": {
+      "min": "Expose at least {min} s so that the boiling of the air averages out.",
+      "ok": "Exposure is fine (ring S/N {snr}, no saturation).",
+      "saturated": "{frac} % of the donuts are saturated. Shorten the exposure or lower the gain.",
+      "weak": "Even the brighter donut rings are faint (S/N {snr} per pixel). Expose longer, about {exp} s."
+    },
+    "field": {
+      "sparse": "Only {used} usable donuts. Pick a richer field (Milky Way, open cluster) – stars out to the corners matter."
+    },
+    "focus": {
+      "inFocus": "Practically in focus, no donuts. Move out or in, to about {target}.",
+      "noDonuts": "No usable donuts. Check the defocus, about {target}, and pick a field with well separated stars.",
+      "noStars": "No stars detected. Check clouds, exposure and focus.",
+      "ok": "Defocus is fine (donut radius {radius} px).",
+      "overlap": {
+        "in": "Many donuts overlap or are clipped ({loss} %): move out a little, to about {target}.",
+        "out": "Many donuts overlap or are clipped ({loss} %): move in a little, to about {target}."
+      },
+      "overlapAny": "Many donuts overlap or are clipped ({loss} %): defocus a little less, to about {target} from focus.",
+      "tooLarge": {
+        "in": "Donuts larger than needed (radius {radius} px): move out a little; about {target} is enough and leaves more stars without overlap.",
+        "out": "Donuts larger than needed (radius {radius} px): move in a little; about {target} is enough and leaves more stars without overlap."
+      },
+      "tooLargeAny": "Donuts larger than needed (radius {radius} px): defocus a little less; about {target} from focus is enough and leaves more stars without overlap.",
+      "tooSmall": {
+        "in": "Donuts too small (radius {radius} px): move further in (intrafocal), to about {target}.",
+        "out": "Donuts too small (radius {radius} px): move further out (extrafocal), to about {target}."
+      },
+      "tooSmallAny": "Donuts too small (radius {radius} px): defocus further, to about {target} from focus."
+    },
+    "meas": {
+      "both": "Both focus sides in the measurement window: coma, focal-plane tilt and astigmatism.",
+      "manual": "Without a focuser the plugin cannot tell the focus sides apart and measures the coma only – enough for the secondary. Connect a focuser in N.I.N.A. for the focal-plane tilt and the astigmatism.",
+      "single": "One focus side: the coma is measured directly, which is all the secondary needs (the shadow of the secondary holder hardly moves). Focal-plane tilt and astigmatism need both focus sides."
+    },
+    "optics": {
+      "astig": "The same astigmatism all over the field ({amount} µm, tolerance {tol} µm). That is not a collimation error: usually an optic is pinched (corrector retaining ring too tight) or astigmatic itself. The secondary cannot remove it.",
+      "fieldAstig": {
+        "edge": "Astigmatism that grows towards the field edge ({amount} µm in the corner, tolerance {tol} µm). It comes from the factory alignment (primary, corrector plate, corrector lenses), not from the secondary, and the secondary cannot remove it.",
+        "plain": "Astigmatism that grows towards the field edge ({amount} µm in the corner, tolerance {tol} µm). It comes from the factory alignment (primary, corrector plate), not from the secondary, and the secondary cannot remove it."
+      },
+      "fieldComa": {
+        "edge": "The coma towards the field edge does not match the selected telescope (measured {amount} µm in the corner, model {model} µm). Check the telescope type in the options (classic, ACF, EdgeHD); on an EdgeHD also the sensor distance (back focus). A reducer changes the field coma as well.",
+        "plain": "The coma towards the field edge does not match the selected telescope (measured {amount} µm in the corner, model {model} µm). Check the telescope type in the options (classic, ACF, EdgeHD). A reducer changes the field coma as well."
+      },
+      "mirrorShift": {
+        "plain": "The two focus sides show different coma ({diff} tolerances): the primary tilts when it is moved for focusing (mirror shift). Lock the mirror and measure with an external focuser – or always focus from the same direction (set an overshoot in the focuser).",
+        "shift": "The two focus sides show different coma ({diff} tolerances, image shift {shift}″): the primary tilts when it is moved for focusing (mirror shift). Lock the mirror and measure with an external focuser – or always focus from the same direction (set an overshoot in the focuser)."
+      }
+    },
+    "seeing": {
+      "scatter": "The single measurements scatter a lot. Average longer; if the scatter persists for minutes, the telescope has probably not cooled down yet (tube currents)."
+    }
+  }
+}

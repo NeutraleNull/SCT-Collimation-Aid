@@ -1,0 +1,105 @@
+# Automatic plugin release.
+#   - Push a tag vX.Y.Z               -> build, test, release X.Y.Z
+#   - Actions tab "Release" -> Run    -> enter X.Y.Z, the tag is created on the current commit
+# The release contains the plugin ZIP (contents go to %LOCALAPPDATA%\NINA\Plugins\3.0.0\SCT-Kollimation\)
+# and manifest.json for N.I.N.A. plugin repositories. Versions 0.x are published as pre-releases (test versions).
+# Afterwards the Pages workflow is started, which publishes the manifest as this repo's own plugin repository.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (X.Y.Z, without "v")
+        required: true
+      prerelease:
+        description: Mark as pre-release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write # start the Pages workflow (plugin repository) after the release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Determine version
+        id: v
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then V="$INPUT_VERSION"; else V="${GITHUB_REF_NAME#v}"; fi
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::invalid version '$V' (expected X.Y.Z)"; exit 1; fi
+          if git rev-parse "v$V" >/dev/null 2>&1 && [ "$EVENT" = "workflow_dispatch" ]; then echo "::error::tag v$V already exists"; exit 1; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test fixtures from the JS reference
+        run: node experiments/export_fixtures.mjs && node experiments/export_optics_fixtures.mjs
+
+      - name: Build (Release)
+        working-directory: nina
+        run: dotnet build -c Release -p:Version=${{ steps.v.outputs.version }}
+
+      - name: Test
+        working-directory: nina
+        run: dotnet test -c Release --no-build
+
+      - name: Package plugin
+        id: pkg
+        run: |
+          ZIP="SCTKollimation-${{ steps.v.outputs.version }}.zip"
+          # plugin files at the archive root (NINA extracts ARCHIVE installers into its own plugin folder)
+          (cd nina/dist/SCT-Kollimation && zip -r "../../../$ZIP" .)
+          unzip -l "$ZIP"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+
+      - name: N.I.N.A. plugin manifest
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          node .github/scripts/make-manifest.mjs \
+            --version "$V" \
+            --zip "${{ steps.pkg.outputs.zip }}" \
+            --url "https://github.com/${{ github.repository }}/releases/download/v$V/${{ steps.pkg.outputs.zip }}" \
+            --repo "https://github.com/${{ github.repository }}" > manifest.json
+          cat manifest.json
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+          PRE_INPUT: ${{ inputs.prerelease }}
+        run: |
+          # 0.x versions are test versions
+          PRE=""; if [ "$PRE_INPUT" = "true" ] || [[ "$V" == 0.* ]]; then PRE="--prerelease"; fi
+          gh release create "v$V" "${{ steps.pkg.outputs.zip }}" manifest.json \
+            --target "$GITHUB_SHA" \
+            --title "SCT-Kollimation $V" \
+            --generate-notes $PRE
+
+      - name: Update the plugin repository on GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Pages may not be set up yet (Settings -> Pages -> Source "GitHub Actions"): the release stands anyway
+        run: gh workflow run pages.yml --ref "${{ github.event.repository.default_branch }}" || echo "::warning::Pages workflow not started"

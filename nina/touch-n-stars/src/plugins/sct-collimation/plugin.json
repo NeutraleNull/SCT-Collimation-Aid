@@ -1,0 +1,10 @@
+{
+  "id": "sct-collimation",
+  "name": "SCT Collimation",
+  "description": "Collimate a Schmidt-Cassegrain (classic SCT, ACF, EdgeHD) from defocused stars across the field, live, with the turns of the three secondary screws in degrees. Requires the N.I.N.A. plugin \"SCT-Kollimation\".",
+  "version": "0.1.0",
+  "author": "NeutraleNull",
+  "defaultEnabled": false,
+  "enabled": true,
+  "isPins": false
+}

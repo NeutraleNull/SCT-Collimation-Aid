@@ -1,0 +1,147 @@
+{
+  "title": "SCT-Kollimation",
+  "start": "Start",
+  "stop": "Stopp",
+  "notReachable": "Das N.I.N.A.-Plugin „SCT-Kollimation“ ist nicht erreichbar. Ist es installiert und seine HTTP-Schnittstelle aktiv (Standard-Port 1892)?",
+  "port": "Plugin-Port",
+  "retry": "Verbinden",
+  "error": "Fehler",
+  "focus": "Fokussierer",
+  "fromDonuts": "aus Donutgröße",
+  "mode": "Messung",
+  "modes": {
+    "both": "beide Fokusseiten: Koma, Kippung und Astigmatismus",
+    "single": "eine Fokusseite: Koma"
+  },
+  "frames": "Bilder",
+  "turned": "Ich habe gedreht",
+  "otherSide": "Andere Fokusseite",
+  "preview": "Live-Bild mit Donut-Fits, Koma, komafreiem Punkt und Kippung",
+  "scope": "Teleskop",
+  "types": {
+    "classic": "klassisches SCT",
+    "acf": "aplanatisch (ACF)",
+    "edge": "EdgeHD"
+  },
+  "coma": "Koma (Länge des Schweifs)",
+  "comaFree": "Komafreier Punkt",
+  "comaFreeNone": "keiner (komafreies Feld)",
+  "tilt": "Bildfeldkippung",
+  "fieldAstig": "Astigmatismus zum Rand (Werk)",
+  "constantAstig": "Konstanter Astigmatismus (verspannte Optik?)",
+  "sideDiff": "Koma-Unterschied der Fokusseiten",
+  "sideDiffHint": "über 0,75 Toleranzen: Spiegelshift",
+  "tol": "Toleranz",
+  "assistant": "Mess-Assistent",
+  "secondary": "Fangspiegel",
+  "secondaryHint": "Die drei Justierschrauben des Fangspiegels, so gezeichnet, wie sie im Bild liegen. Festziehen = im Uhrzeigersinn; es zieht den Fangspiegel an der Schraube zum Himmel (umstellbar in den Plugin-Optionen). Eine Toleranz Koma sind etwa 3°. Nie alle drei zugleich lösen.",
+  "tilter": "Kamera-Tilter",
+  "tilterHint": "Festziehen = der Tilter drückt die Kamera dort vom Teleskop weg.",
+  "measuring": "Misst …",
+  "screwIn": "↻ festziehen",
+  "screwOut": "↺ lösen",
+  "capture": "Aufnahme",
+  "defocus": "Defokus ± mm",
+  "exposure": "Belichtung s",
+  "binning": "Binning",
+  "save": "Speichern",
+  "optics": "Optik",
+  "sources": {
+    "nina": "N.I.N.A.",
+    "camera": "Kameratreiber",
+    "override": "überschrieben",
+    "default": "Standardwert – bitte setzen"
+  },
+  "overrideTitle": "Optik-Werte überschreiben",
+  "overrideHint": "Die Werte kommen aus N.I.N.A. (Profil, Kameratreiber). 0 = N.I.N.A.-Wert verwenden. Mit Reducer dessen Faktor eintragen (z. B. 0,63): Das Plugin rechnet den Sensor in die Brennebene des Teleskops zurück.",
+  "focalLength": "Brennweite mm",
+  "fRatio": "Öffnungsverhältnis",
+  "pixelSize": "Pixelgröße µm",
+  "reducerFactor": "Reducer-Faktor",
+  "remeasure": "Neu vermessen",
+  "workflow": "Ablauf",
+  "wfAuto": "Automatisch (Vermessen → Justieren)",
+  "wfManual": "Manuell (ich fahre selbst)",
+  "measureProgress": "Fortschritt beim Vermessen",
+  "apply": "Übernehmen",
+  "phase": {
+    "measure": "Phase 1: Vermessen {done}/{total}",
+    "measureSub": "Fokussierer fährt intra/extra – bitte nicht am Teleskop drehen",
+    "adjust": "Phase 2: Justieren",
+    "adjustSub": "Fokussierer bleibt bei {focus} – Schrauben nach Anzeige drehen",
+    "refining": "Teleskop ruhig: andere Fokusseite wird nachgemessen",
+    "manual": "Manuell",
+    "manualSub": "Du fährst den Fokussierer selbst."
+  },
+  "stability": {
+    "stable": "Teleskop ruhig",
+    "disturbed": "Teleskop wackelt – Bild verworfen",
+    "settling": "Teleskop wackelt – warte auf Ruhe ({n}/{m})",
+    "shift": "Sternfeld um {a}″ versetzt",
+    "smear": "Sterne verschmiert",
+    "reset": "Bewegung erkannt – Messung neu gestartet"
+  },
+  "areas": {
+    "Fokus": "Fokus",
+    "Messung": "Messung",
+    "Belichtung": "Belichtung",
+    "Sternfeld": "Sternfeld",
+    "Seeing": "Seeing",
+    "Optik": "Optik"
+  },
+  "tips": {
+    "exp": {
+      "min": "Mindestens {min} s belichten, damit sich das Brodeln der Luft ausmittelt.",
+      "ok": "Belichtung passt (Ring-S/N {snr}, keine Sättigung).",
+      "saturated": "{frac} % der Donuts sind gesättigt. Kürzer belichten oder Gain senken.",
+      "weak": "Auch die helleren Donut-Ringe sind schwach (S/N {snr} pro Pixel). Länger belichten, etwa {exp} s."
+    },
+    "field": {
+      "sparse": "Nur {used} brauchbare Donuts. Ein sternreicheres Feld wählen (Milchstraße, offener Sternhaufen) – wichtig sind Sterne bis in die Ecken."
+    },
+    "focus": {
+      "inFocus": "Praktisch im Fokus, keine Donuts. Raus- oder reinfahren, etwa auf {target}.",
+      "noDonuts": "Keine auswertbaren Donuts. Defokus prüfen, etwa {target}, und ein Feld mit einzeln stehenden Sternen wählen.",
+      "noStars": "Keine Sterne erkannt. Wolken, Belichtung und Fokus prüfen.",
+      "ok": "Defokus passt (Donut-Radius {radius} px).",
+      "overlap": {
+        "in": "Viele Donuts überlappen oder sind beschnitten ({loss} %): etwas rausfahren, etwa auf {target}.",
+        "out": "Viele Donuts überlappen oder sind beschnitten ({loss} %): etwas reinfahren, etwa auf {target}."
+      },
+      "overlapAny": "Viele Donuts überlappen oder sind beschnitten ({loss} %): etwas weniger defokussieren, etwa {target} vom Fokus.",
+      "tooLarge": {
+        "in": "Donuts größer als nötig (Radius {radius} px): etwas rausfahren, etwa {target} reicht und lässt mehr Sterne ohne Überlappung zu.",
+        "out": "Donuts größer als nötig (Radius {radius} px): etwas reinfahren, etwa {target} reicht und lässt mehr Sterne ohne Überlappung zu."
+      },
+      "tooLargeAny": "Donuts größer als nötig (Radius {radius} px): etwas weniger defokussieren; etwa {target} vom Fokus reicht und lässt mehr Sterne ohne Überlappung zu.",
+      "tooSmall": {
+        "in": "Donuts zu klein (Radius {radius} px): weiter reinfahren (intrafokal), etwa auf {target}.",
+        "out": "Donuts zu klein (Radius {radius} px): weiter rausfahren (extrafokal), etwa auf {target}."
+      },
+      "tooSmallAny": "Donuts zu klein (Radius {radius} px): weiter defokussieren, etwa {target} vom Fokus."
+    },
+    "meas": {
+      "both": "Beide Fokusseiten im Messfenster: Koma, Bildfeldkippung und Astigmatismus.",
+      "manual": "Ohne Fokussierer kennt das Plugin die Fokusseite nicht und misst nur die Koma – für den Fangspiegel genügt das. Für Bildfeldkippung und Astigmatismus einen Fokussierer in N.I.N.A. verbinden.",
+      "single": "Eine Fokusseite: Die Koma wird direkt gemessen, das reicht für den Fangspiegel (der Schatten des Fangspiegelhalters wandert kaum). Bildfeldkippung und Astigmatismus brauchen beide Fokusseiten."
+    },
+    "optics": {
+      "astig": "Über das ganze Feld gleicher Astigmatismus ({amount} µm, Toleranz {tol} µm). Das ist kein Justierfehler: Meist ist eine Optik verspannt (Haltering der Schmidtplatte zu fest) oder selbst astigmatisch. Der Fangspiegel kann ihn nicht beheben.",
+      "fieldAstig": {
+        "edge": "Astigmatismus, der zum Feldrand hin wächst ({amount} µm in der Ecke, Toleranz {tol} µm). Er kommt aus der Werksjustierung (Hauptspiegel, Schmidtplatte, Korrektorlinsen), nicht vom Fangspiegel, und lässt sich mit ihm nicht beheben.",
+        "plain": "Astigmatismus, der zum Feldrand hin wächst ({amount} µm in der Ecke, Toleranz {tol} µm). Er kommt aus der Werksjustierung (Hauptspiegel, Schmidtplatte), nicht vom Fangspiegel, und lässt sich mit ihm nicht beheben."
+      },
+      "fieldComa": {
+        "edge": "Die Koma zum Feldrand passt nicht zum gewählten Teleskop (gemessen {amount} µm in der Ecke, Modell {model} µm). Teleskoptyp in den Optionen prüfen (klassisch, ACF, EdgeHD); beim EdgeHD auch den Sensorabstand (Backfokus). Ein Reducer ändert die Feldkoma ebenfalls.",
+        "plain": "Die Koma zum Feldrand passt nicht zum gewählten Teleskop (gemessen {amount} µm in der Ecke, Modell {model} µm). Teleskoptyp in den Optionen prüfen (klassisch, ACF, EdgeHD). Ein Reducer ändert die Feldkoma ebenfalls."
+      },
+      "mirrorShift": {
+        "plain": "Die beiden Fokusseiten zeigen verschiedene Koma ({diff} Toleranzen): Der Hauptspiegel kippt beim Fokussieren (Spiegelshift). Spiegel arretieren und mit einem externen Fokussierer messen – oder immer aus derselben Richtung fokussieren (Overshoot im Fokussierer einstellen).",
+        "shift": "Die beiden Fokusseiten zeigen verschiedene Koma ({diff} Toleranzen, Bildversatz {shift}″): Der Hauptspiegel kippt beim Fokussieren (Spiegelshift). Spiegel arretieren und mit einem externen Fokussierer messen – oder immer aus derselben Richtung fokussieren (Overshoot im Fokussierer einstellen)."
+      }
+    },
+    "seeing": {
+      "scatter": "Die Einzelmessungen streuen stark. Länger mitteln; bleibt die Streuung über Minuten, ist das Teleskop vermutlich noch nicht ausgekühlt (Tubusseeing)."
+    }
+  }
+}
