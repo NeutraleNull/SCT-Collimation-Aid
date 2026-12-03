@@ -159,6 +159,8 @@ public sealed class Strings : INotifyPropertyChanged {
         ["stRemeasureRequested"] = "Neu vermessen: Phase 1 beginnt …",
         ["stReturning"] = "Fokussierer zurück auf den Fokus …",
         ["stStopped"] = "Gestoppt.",
+        ["failDonuts"] = "Messung beendet: In {0} Bildern kam keine Messung von beiden Fokusseiten zustande ({1} auswertbare Donuts je Bild). Fokus, Defokus, Belichtung und Sternfeld prüfen – und ob das Teleskop ein SCT ist.",
+        ["failShake"] = "Messung beendet: {1} von {0} Bildern verworfen, weil das Sternfeld nicht ruhig stand. Nachführung und Wind prüfen, dann neu starten.",
         ["opticsInit"] = "Optik: wird beim Start aus NINA gelesen (überschreibbar in den Plugin-Einstellungen).",
         ["optics"] = "Optik: {0}, Binning {1}×{1}",
         // ---- notifications ----
@@ -353,6 +355,8 @@ public sealed class Strings : INotifyPropertyChanged {
         ["stRemeasureRequested"] = "Measure again: phase 1 starts …",
         ["stReturning"] = "Focuser back to focus …",
         ["stStopped"] = "Stopped.",
+        ["failDonuts"] = "Measurement ended: {0} frames gave no measurement from both focus sides ({1} usable donuts per frame). Check focus, defocus, exposure and star field – and that the telescope is an SCT.",
+        ["failShake"] = "Measurement ended: {1} of {0} frames discarded because the star field did not stand still. Check tracking and wind, then start again.",
         ["opticsInit"] = "Optics: read from NINA at start (can be overridden in the plugin settings).",
         ["optics"] = "Optics: {0}, binning {1}×{1}",
         ["nCamera"] = "SCT Collimation: the camera is not connected.",

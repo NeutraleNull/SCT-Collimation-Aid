@@ -46,6 +46,9 @@ export const STABILITY_DEFAULTS = {
   driftArcsec: 0.5,
   // largest field velocity taken as drift (arcsec per second; 3" per frame at 3.5 s): a faster motion is not a mount
   maxDriftArcsecPerS: 3 / 3.5,
+  // a focus position that was left for more frames than this: its references are compared along the field motion measured
+  // meanwhile on the other side, not along the present velocity (the automatic workflow rests on one side for a while)
+  staleFrames: 6,
   driftFrames: 5,     // recent frames whose shifts give the velocity (median: one jump or wobble does not count)
   // largest change of the learnt drift once it is established, as an acceleration of the field (arcsec/s^2; the first
   // driftFrames updates after reset() are free: a mount drifting from the start must be learnt at once). A mount
@@ -111,8 +114,8 @@ export class StabilityMonitor {
   }
 
   reset() {
-    this.last = new Map();    // focus key -> {points, n} of the latest frame at that focus
-    this.anchor = new Map();  // focus key -> {points, n} of the latest frame that was used
+    this.last = new Map();    // focus key -> {points, n, t, path, blind} of the latest frame at that focus
+    this.anchor = new Map();  // focus key -> {points, n, t, path, blind} of the latest frame that was used
     this.n = 0;               // frame counter
     this.base = new Map();    // focus key -> smear values of recent steady frames
     this.raw = [];            // smear of the last frames, accepted or not
@@ -125,6 +128,10 @@ export class StabilityMonitor {
     this.velT = 0;            // time of the last drift update (s)
     this.times = [];          // times of the recent frames (s): the frame interval
     this.now = 0;             // time of the current frame (s)
+    this.path = [0, 0];       // way of the field so far (arcsec): measured from frame to frame where possible, else velocity
+    this.blind = 0;           // frame steps of the path that were not measured (other focus, disturbed)
+    this.seen = new Map();    // focus key -> number of its latest frame
+    this.back = new Map();    // focus key -> number of its first frame after it was left for a while
   }
 
   /** Frame interval (s): median of the recent intervals; frameSeconds while there are none. */
@@ -159,15 +166,20 @@ export class StabilityMonitor {
    *  -> {state, settled, needed, shiftArcsec, reason, reset, accept} */
   update(frame) {
     const o = this.o, key = frame.focus.toFixed(2), asp = frame.arcsecPerPx, n = ++this.n;
-    const now = this.now = Number.isFinite(frame.time) ? frame.time : n * o.frameSeconds;
+    const before = this.now, now = this.now = Number.isFinite(frame.time) ? frame.time : n * o.frameSeconds;
     this.times.push(now);
     if (this.times.length > 6) this.times.shift();
     const T = this._frameInterval();
     const tolPx = Math.max(1.5, 1.2 * o.steadyArcsec / asp);
     const toArc = (s) => (s ? Math.hypot(s.dx, s.dy) * asp : null);
-    const drift = (ref) => o.driftArcsec * Math.max(0, n - ref.n - 1);
-    // shift against the reference minus the drift expected since then (arcsec)
-    const residual = (s, ref) => Math.hypot(s.dx * asp - this.vel[0] * (now - ref.t), s.dy * asp - this.vel[1] * (now - ref.t));
+    // references from before this position was left for a while: the way of the field was measured on the other side
+    if (n - (this.seen.get(key) ?? n) > o.staleFrames) this.back.set(key, n);
+    const stale = (ref) => ref.n < (this.back.get(key) ?? 0);
+    const drift = (ref) => o.driftArcsec * Math.max(0, stale(ref) ? this.blind - ref.blind : n - ref.n - 1);
+    const dt = n > 1 ? now - before : 0;
+    // shift expected since the reference (arcsec): along the measured way, or along the velocity
+    const expected = (ref, i) => (stale(ref) ? this.path[i] - ref.path[i] + this.vel[i] * dt : this.vel[i] * (now - ref.t));
+    const residual = (s, ref) => Math.hypot(s.dx * asp - expected(ref, 0), s.dy * asp - expected(ref, 1));
     // while the drift is not established the residual is the raw shift: at longer frame intervals than frameSeconds a
     // drift up to maxDriftArcsecPerS moves the field further per frame, so that much more may be learnt
     const learning = (ref) => (this.velCount < o.driftFrames ? o.maxDriftArcsecPerS * Math.max(0, now - ref.t - (n - ref.n) * o.frameSeconds) : 0);
@@ -190,7 +202,8 @@ export class StabilityMonitor {
     const smear = Number.isFinite(frame.smear) && frame.smear > base + margin && frame.smear > o.smearFactor * base;
     // learn the drift from this frame's shift, then judge the frame against it. Not from smeared frames, and not from
     // a jump (a turned screw): only shifts within the jump threshold of the current prediction can be drift
-    if (sPrev && !smear && fit(sPrev, prevRef) <= o.jumpArcsec + drift(prevRef) + learning(prevRef)) {
+    // (an old reference says nothing about the present velocity)
+    if (sPrev && !smear && !stale(prevRef) && fit(sPrev, prevRef) <= o.jumpArcsec + drift(prevRef) + learning(prevRef)) {
       const age = Math.max(1e-3, now - prevRef.t);
       this.velSamples.push([sPrev.dx * asp / age, sPrev.dy * asp / age]);
       if (this.velSamples.length > o.driftFrames) this.velSamples.shift();
@@ -201,7 +214,12 @@ export class StabilityMonitor {
     const moving = smear || lost || (sPrev !== null && fit(sPrev, prevRef) > o.steadyArcsec + drift(prevRef));
     // a frame with too few stars (cloud) cannot be compared with: the older reference stays
     const enoughStars = frame.points.length >= o.minMatches;
-    if (enoughStars) this.last.set(key, { points: frame.points, n, t: now });
+    // the way of the field: only what calm frames show (a turned screw must stay visible as a jump)
+    if (sPrev && prevRef.n === n - 1 && !moving && !this.disturbed) this.path = [this.path[0] + sPrev.dx * asp, this.path[1] + sPrev.dy * asp];
+    else { this.path = [this.path[0] + this.vel[0] * dt, this.path[1] + this.vel[1] * dt]; this.blind++; }
+    this.seen.set(key, n);
+    const here = { points: frame.points, n, t: now, path: this.path, blind: this.blind };
+    if (enoughStars) this.last.set(key, here);
     let state, accept = false, reset = false, reason = null;
     if (moving) {
       state = 'disturbed'; reason = smear ? 'smear' : 'shift';
@@ -220,14 +238,14 @@ export class StabilityMonitor {
         if (reset) {
           // every older reference shows the field before the mirror moved (the mount's drift goes on)
           this.anchor.clear(); this.base.clear(); this.last.clear();
-          if (enoughStars) this.last.set(key, { points: frame.points, n, t: now });
+          if (enoughStars) this.last.set(key, here);
         }
       } else state = 'settling';
     } else {
       state = 'stable'; accept = true;
     }
     if (accept) {
-      if (enoughStars) this.anchor.set(key, { points: frame.points, n, t: now });
+      if (enoughStars) this.anchor.set(key, here);
       if (Number.isFinite(frame.smear)) { const b = this.base.get(key) ?? []; b.push(frame.smear); if (b.length > 6) b.shift(); this.base.set(key, b); }
     }
     return { state, settled: Math.min(this.settled, o.settleFrames), needed: o.settleFrames, shiftArcsec, reason, reset, accept,

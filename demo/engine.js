@@ -176,7 +176,7 @@ export class SimEngine {
     }, 99 + this.frameNo + 7919 * this.seed);
   }
 
-  reset(withStability = false) { this.session.reset(withStability); }
+  reset(withStability = false) { this.session.reset(withStability); this.workflow.turned(); }
 
   /** Imaging tolerances (core/solver.js tolerances(), 2" design seeing). */
   tolerance() { return this.session.model.tol; }
@@ -282,7 +282,9 @@ export class SimEngine {
     const nCur = cur > 0 ? a : b, nOther = cur > 0 ? b : a;
     let step, kind, hint, vars = {}, done = false, progress = null;
     const manualMeasuring = !auto && !this.reached && Math.min(a, b) < MANUAL_PER_SIDE;
-    if (auto && wf.phase === 'measure') {
+    if (auto && wf.failure) {
+      step = 2; kind = 'act'; hint = wf.failure === 'shake' ? 'phFailShake' : 'phFailDonuts';
+    } else if (auto && wf.phase === 'measure') {
       step = 2; kind = 'wait'; hint = 'hintMeasureAuto';
       progress = wf.progress && wf.progress.total ? wf.progress.done / wf.progress.total : 0;
     } else if (manualMeasuring) {
@@ -318,6 +320,7 @@ export class SimEngine {
     const an = analyseFrame(fr);
     const res = this.session.addFrame(an, { id: this.frameNo, focus, exp: this.exp, pixMM: r.scope.pixMM, time: this.atm.t });
     this.workflow.update(this.session, res, focus);
+    this.session.keepSides = this.workflow.keepSides;
     this.frameNo++;
     const { measMode, meas, est, advice, nearFocus, stability: stab, tol } = res;
     if (advice) this.lastAdvice = advice;

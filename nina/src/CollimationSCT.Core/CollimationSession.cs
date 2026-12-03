@@ -136,6 +136,9 @@ public sealed class CollimationSession {
     /// shift between the sides.</summary>
     readonly List<StarPoint>[] _sidePoints = new List<StarPoint>[2];
     double? _sideShift;
+    int _lastSide; // side index of the latest usable frame, -1: none
+    /// <summary>The coma of each side alone as last compared (see <see cref="KeepSides"/>).</summary>
+    (double[] Extra, double[] Intra)? _sideComa;
     /// <summary>Working memory of the frame analysis, reused from frame to frame (see <see cref="FrameBuffers"/>).</summary>
     readonly FrameBuffers _buffers = new();
 
@@ -171,7 +174,20 @@ public sealed class CollimationSession {
     public void Restart() { ClearWindow(); Stability.Restart(); }
 
     /// <summary>Forget the frames only (new measurement window, e.g. phase 1 restarted).</summary>
-    public void ClearWindow() { _frames.Clear(); _sidePoints[0] = _sidePoints[1] = null; _sideShift = null; }
+    public void ClearWindow() { _frames.Clear(); _sidePoints[0] = _sidePoints[1] = null; _lastSide = -1; _sideShift = null; _sideComa = null; }
+
+    /// <summary>Automatic workflow at rest on one side (<see cref="CollimationWorkflow.KeepSides"/>): a full window drops
+    /// frames of the side with more of them, so that the other side is not pushed out. The sides are of different age
+    /// then: the coma of the two sides is not compared anew (an unnoticed slow turn would look like a mirror shift).</summary>
+    public bool KeepSides { get; set; }
+
+    /// <summary>Index of the frame that leaves the full window: the oldest one; with <see cref="KeepSides"/> the oldest
+    /// one of the side with more frames.</summary>
+    int Oldest() {
+        if (!KeepSides) return 0;
+        int a = _frames.Count(f => Math.Sign(f.Focus) == 1), b = _frames.Count(f => Math.Sign(f.Focus) == -1);
+        return a == b ? 0 : Math.Max(0, _frames.FindIndex(f => Math.Sign(f.Focus) == (a > b ? 1 : -1)));
+    }
 
     /// <summary>Hands the frame analysis' working memory back (about three frame-sized float arrays) when no frames are
     /// coming for a while, e.g. after a run stopped. The next frame allocates it again.</summary>
@@ -202,17 +218,19 @@ public sealed class CollimationSession {
         var samples = nearFocus || !stab.Accept ? new List<DonutSample>() : FieldFit.DonutSamples(an, _frameNo, f, PixMM);
         if (stab.Accept) {
             _frames.Add((_frameNo, f, exposureS, samples, an.Stats));
-            // field shift against the latest frame of the other side (mirror shift when the primary focuses)
+            // field shift against the latest frame of the other side (mirror shift when the primary focuses): only right
+            // after the change of sides. Later (the focuser rests on one side) the mount's drift would count as a shift
             if (SidesKnown && !nearFocus && samples.Count > 0) {
                 int me = f > 0 ? 0 : 1;
                 var other = _sidePoints[1 - me];
-                if (other != null && SideShift(other, points, width, height) is double sh) _sideShift = sh * ArcsecPerPx;
+                if (other != null && _lastSide == 1 - me && SideShift(other, points, width, height) is double sh) _sideShift = sh * ArcsecPerPx;
                 _sidePoints[me] = points;
+                _lastSide = me;
             }
         }
         res.Stability = stab;
         _frameNo++;
-        while (_frames.Count > Window) _frames.RemoveAt(0);
+        while (_frames.Count > Window) _frames.RemoveAt(Oldest());
         res.WindowFrames = _frames.Count;
         Evaluate(res);
         // the both-side fit shows that every frame carried the wrong side: turn the window round and fit again
@@ -223,6 +241,8 @@ public sealed class CollimationSession {
                 _frames[i] = (fr.Id, -fr.Focus, fr.Exp, fr.Samples.Select(x => x with { Sigma = -x.Sigma }).ToList(), fr.Stats);
             }
             (_sidePoints[0], _sidePoints[1]) = (_sidePoints[1], _sidePoints[0]);
+            if (_lastSide >= 0) _lastSide = 1 - _lastSide;
+            _sideComa = null;
             Evaluate(res);
             res.SidesSwapped = true;
         }
@@ -343,9 +363,14 @@ public sealed class CollimationSession {
             res.Beta = af.Beta; res.EBeta = af.EBeta; res.Gamma = af.Gamma; res.EGamma = af.EGamma;
             res.Alpha = af.Alpha; res.AlphaRatio = _tol.Alpha != 0 ? af.Alpha / _tol.Alpha : null;
             (res.Orientation, res.EOrientation) = Orientation(hf, sf);
-            // the coma of each side alone: they differ when the primary moved between the sides (mirror shift)
-            OneSideComa(1, out res.ComaExtra);
-            OneSideComa(-1, out res.ComaIntra);
+            // the coma of each side alone: they differ when the primary moved between the sides (mirror shift). Not at
+            // rest: the sides are of different age then
+            if (!KeepSides || _sideComa == null) {
+                OneSideComa(1, out var extra);
+                OneSideComa(-1, out var intra);
+                _sideComa = (extra, intra);
+            }
+            (res.ComaExtra, res.ComaIntra) = _sideComa.Value;
             if (res.ComaExtra != null && res.ComaIntra != null)
                 res.SideComaDiffTol = Hyp(res.ComaExtra[0] - res.ComaIntra[0], res.ComaExtra[1] - res.ComaIntra[1]) / _tol.Coma;
         } else {

@@ -340,6 +340,7 @@ function paintStability(r) {
 function phaseText(wf, r, short) {
   if (!wf) return '';
   if (wf.mode !== 'auto') return short ? t('phManual') : `<b>${esc(t('phManual'))}</b> <span>${esc(t('phManualSub'))}</span>`;
+  if (wf.failure) return short ? t('phFailed') : `<b>${esc(t('phFailed'))}</b>`;
   if (wf.phase === 'measure') {
     const p = wf.progress || { done: 0, total: 0 };
     const head = t('phMeasure', { d: p.done ?? 0, n: p.total ?? 0 });

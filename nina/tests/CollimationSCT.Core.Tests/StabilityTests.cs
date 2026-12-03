@@ -249,6 +249,43 @@ public class StabilityTests {
         Assert.Equal(1, resets);
     }
 
+    /// <summary>The automatic workflow rests on one side for 30 frames, takes 10 on the other and comes back. With a periodic
+    /// error of ±20" in 288 s at 8 s per frame nothing restarts: the old references are compared along the field motion
+    /// measured meanwhile (compared along the present velocity they were up to 60" off). As in the Newton plugin.</summary>
+    [Fact]
+    public void OldReferencesAreComparedAlongTheMeasuredMotion() {
+        var m = new StabilityMonitor();
+        var f = Field();
+        int resets = 0;
+        for (int i = 0; i < 220; i++) {
+            double t = 8.0 * i, x = 20 * Math.Sin(2 * Math.PI * t / 288);
+            bool other = i < 20 ? i % 2 == 1 : (i - 20) % 40 >= 30;
+            if (m.Update(Frame(Moved(f, x / Asp, 0, i), focus: other ? -1.5 : 1.5) with { Time = t }).Reset) resets++;
+        }
+        Assert.Equal(0, resets);
+    }
+
+    /// <summary>A screw turned while the focuser takes the other side after a long rest is still noticed: the first frame
+    /// of the other side is compared, not just taken, and back home the old references allow only for the steps of the
+    /// field's way that were not measured (with the allowance per frame of age a 10-frame-old reference let 11" pass).</summary>
+    [Theory]
+    [InlineData(50)] // first frame on the other side
+    [InlineData(55)] // in the middle of the renewal
+    [InlineData(60)] // first frame back home
+    public void TurnDuringASideChangeIsDetected(int turn) {
+        var m = new StabilityMonitor();
+        var f = Field();
+        int resets = 0;
+        bool home = false; // the workflow goes home when something moved
+        for (int i = 0; i < 80; i++) {
+            bool other = !home && (i < 20 ? i % 2 == 1 : (i - 20) % 40 >= 30);
+            var r = m.Update(Frame(Moved(f, (i >= turn ? 11 : 0) / Asp, 0, i), focus: other ? -1.5 : 1.5) with { Time = 3.5 * i });
+            if (!r.Accept) home = true;
+            if (r.Reset) resets++;
+        }
+        Assert.Equal(1, resets);
+    }
+
     /// <summary>A frame with fewer than MinMatches stars (a cloud) is accepted but never becomes the reference: after a
     /// disturbance the field is compared with the last frame that had enough stars, so nothing restarts.</summary>
     [Fact]

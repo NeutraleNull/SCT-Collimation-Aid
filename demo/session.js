@@ -137,6 +137,7 @@ export class CollimationSession {
   constructor(sc, opts = {}) {
     this.o = { window: 20, target: 'secondary', tightenOnly: false, designSeeing: 2, seeing: 2, lang: 'de', ...opts };
     this.stability = new StabilityMonitor(opts.stability);
+    this.keepSides = false; // automatic workflow at rest on one side: see _oldest()
     this.setScope(sc);
   }
 
@@ -156,9 +157,19 @@ export class CollimationSession {
   reset(withStability = false) {
     this.frames = [];
     this.sidePoints = { 1: null, '-1': null };
+    this.lastSide = 0; // side of the latest usable frame
     this.sideShiftPx = null;
+    this.sideComa = null; // coma of each side alone (see _evaluate)
     if (withStability === 'refs') this.stability.restart();
     else if (withStability) this.stability.reset();
+  }
+
+  /** Index of the frame that leaves the full window: the oldest one; with keepSides the oldest one of the side with
+   *  more frames, so that frames taken on one side only (the focuser at rest) do not push the other side out. */
+  _oldest() {
+    if (!this.keepSides) return 0;
+    const n = (s) => this.frames.filter((f) => Math.sign(f.focus) === s).length, a = n(1), b = n(-1);
+    return a === b ? 0 : Math.max(0, this.frames.findIndex((f) => Math.sign(f.focus) === (a > b ? 1 : -1)));
   }
 
   /** Frames of the window on one focus side (sgn = +1 / -1) that carry samples. */
@@ -180,14 +191,16 @@ export class CollimationSession {
     const samples = nearFocus || !stab.accept ? [] : donutSamples(an, { id: info.id, focus: info.focus }, { pixMM: info.pixMM });
     if (stab.accept) {
       this.frames.push({ id: info.id, focus: info.focus, samples, stats: { ...an.stats, focus: info.focus, exp: info.exp } });
-      // field shift against the latest frame of the other side (mirror shift when the primary focuses)
+      // field shift against the latest frame of the other side (mirror shift when the primary focuses): only right
+      // after the change of sides. Later (the focuser rests on one side) the mount's drift would count as a shift
       if (!nearFocus && samples.length) {
         const me = info.focus > 0 ? 1 : -1, other = this.sidePoints[-me];
-        if (other) { const s = sideShift(other, points, an.W, an.H); if (s !== null) this.sideShiftPx = s; }
+        if (other && this.lastSide === -me) { const s = sideShift(other, points, an.W, an.H); if (s !== null) this.sideShiftPx = s; }
         this.sidePoints[me] = points;
+        this.lastSide = me;
       }
     }
-    while (this.frames.length > this.o.window) this.frames.shift();
+    while (this.frames.length > this.o.window) this.frames.splice(this._oldest(), 1);
     const res = { accepted: stab.accept, stability: stab, nearFocus, windowFrames: this.frames.length, stats: an.stats, tol, ...this._evaluate(asp) };
     const recent = this.frames.filter((f) => f.focus === info.focus).slice(-4).map((f) => f.stats);
     const m = res.meas;
@@ -233,7 +246,9 @@ export class CollimationSession {
         const fo = fr.length >= MIN_SIDE_FRAMES && one.length > 20 ? fitHoleFieldOneSide(one, scope, G, { minRhoRatio: Infinity, quad: true }) : null;
         return fo ? fo.d0.map((v) => v / COMA_CAL) : null;
       };
-      m.comaExtra = oneSide(1); m.comaIntra = oneSide(-1);
+      // Not at rest: the sides are of different age then, and an unnoticed slow turn would look like a mirror shift
+      if (!this.keepSides || !this.sideComa) this.sideComa = { extra: oneSide(1), intra: oneSide(-1) };
+      m.comaExtra = this.sideComa.extra; m.comaIntra = this.sideComa.intra;
       if (m.comaExtra && m.comaIntra) m.sideComaDiffTol = Math.hypot(m.comaExtra[0] - m.comaIntra[0], m.comaExtra[1] - m.comaIntra[1]) / tol.coma;
     } else {
       const hf = fitHoleFieldOneSide(all, scope, G, { minRhoRatio: Infinity, quad: true });

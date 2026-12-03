@@ -34,7 +34,7 @@ Stürzt N.I.N.A. ab oder hängt es, ist das der wichtigste Befund. Bitte mit Log
 
 ## Schritt 3: Unter dem Himmel
 1. Sternreiches Feld mit Sternen bis in die Ecken, scharfstellen, **Start**.
-   - Mit Fokussierer läuft es **automatisch**: Abtasten, dann wechselt Phase 1 intra/extra, bis Koma und Kippung genau genug bekannt sind (1–2 Minuten, höchstens 12 Bilder je Seite), dann bleibt der Fokussierer zum Justieren auf einer Seite.
+   - Mit Fokussierer läuft es **automatisch**: Abtasten, dann wechselt Phase 1 intra/extra, bis Koma und Kippung genau genug bekannt sind (1–2 Minuten, höchstens 12 Bilder je Seite), dann bleibt der Fokussierer zum Justieren auf einer Seite. Lässt man das Teleskop in Ruhe, sollte er in 100 Bildern nur etwa 10-mal fahren.
    - Ohne Fokussierer selbst etwa 4 mm auf eine beliebige Seite defokussieren.
 2. Der Schraubenliste folgen. **↻ festziehen / ↺ lösen**; die Drehungen sind klein (eine Toleranz ≈ 3°). Das Plugin verwirft wackelnde Bilder, und eine größere Drehung versetzt das Sternfeld, worauf die Messung von selbst neu beginnt; nach einer kleinen Drehung oder am Tilter **Gedreht** klicken. Ziel: Die Koma zeigt „✓ In Toleranz“, das Banner wird grün.
 3. Uns interessiert:

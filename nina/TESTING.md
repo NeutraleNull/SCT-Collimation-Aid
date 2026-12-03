@@ -34,7 +34,7 @@ If N.I.N.A. crashes or freezes, that is the most important finding. Please repor
 
 ## Step 3: Under the sky
 1. Rich star field with stars out to the corners, focus, **Start**.
-   - With a focuser it runs **automatically**: probing, then phase 1 alternates intra/extra until coma and tilt are known well enough (1–2 minutes, at most 12 frames per side), then the focuser stays on one side for adjusting.
+   - With a focuser it runs **automatically**: probing, then phase 1 alternates intra/extra until coma and tilt are known well enough (1–2 minutes, at most 12 frames per side), then the focuser stays on one side for adjusting. While the telescope is left alone it should move only about 10 times in 100 frames.
    - Without a focuser, defocus about 4 mm to either side yourself.
 2. Follow the screw list. **↻ tighten / ↺ loosen**; the turns are small (one tolerance ≈ 3°). The plugin discards shaking frames, and a larger turn shifts the star field, after which the measurement restarts by itself; after a small turn or a tilter turn click **Turned**. Goal: the coma shows “✓ Within tolerance”, the banner turns green.
 3. Of interest to us:

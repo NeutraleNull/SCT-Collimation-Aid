@@ -172,6 +172,51 @@ public class SessionTests {
         Assert.Contains(r.TipsFor("en"), t => t.Id == "meas.manual");
     }
 
+    /// <summary>Automatic workflow at rest on one side: with KeepSides the frames of the other side stay in the full window,
+    /// and the coma of the two sides (of different age now) is not compared anew.</summary>
+    [SkippableTheory]
+    [InlineData(true, "both")]
+    [InlineData(false, "single")]
+    public void KeepSidesKeepsTheOtherSideInAFullWindow(bool keep, string mode) {
+        Skip.If(FixtureDir() == null, Missing);
+        var (sc, c) = Load("c8");
+        var both = Frames(c, "both");
+        var s = new CollimationSession(sc) { Window = both.Count };
+        SessionResult r = null;
+        foreach (var f in both) r = s.AddFrame(f.Data, f.W, f.H, f.Focus, 2);
+        int other = s.AcceptedFrames(-1);
+        Assert.True(other > 0 && s.AcceptedFrames(1) > 0);
+        Assert.NotNull(r.SideComaDiffTol);
+        var before = r.SideComaDiffTol;
+        s.KeepSides = keep;
+        var homeFrame = both.Last(f => f.Focus > 0);
+        for (int i = 0; i < 2 * both.Count; i++) r = s.AddFrame(homeFrame.Data, homeFrame.W, homeFrame.H, homeFrame.Focus, 2);
+        Assert.Equal(mode, r.MeasMode);
+        Assert.Equal(keep ? other : 0, s.AcceptedFrames(-1));
+        Assert.Equal(both.Count, r.WindowFrames);
+        Assert.Equal(keep ? before : null, r.SideComaDiffTol);
+    }
+
+    /// <summary>The focuser rests on one side while the mount drifts (1.5" per frame): the field shift between the sides
+    /// is taken right after a change of sides only, else the drift would look like a mirror shift.</summary>
+    [SkippableFact]
+    public void DriftAtRestIsNoMirrorShift() {
+        Skip.If(FixtureDir() == null, Missing);
+        var (sc, c) = Load("c8");
+        var both = Frames(c, "both");
+        var s = new CollimationSession(sc);
+        SessionResult r = null;
+        foreach (var f in both) r = s.AddFrame(f.Data, f.W, f.H, f.Focus, 2);
+        Assert.InRange(r.SideShiftArcsec.Value, 0, 2);
+        var homeFrame = both.Last(f => f.Focus > 0);
+        for (int i = 1; i <= 6; i++) {
+            var f = Shifted(homeFrame, 2 * i);
+            r = s.AddFrame(f.Data, f.W, f.H, f.Focus, 2);
+            Assert.True(r.Stability.Accept);
+        }
+        Assert.InRange(r.SideShiftArcsec.Value, 0, 2);
+    }
+
     [SkippableFact]
     public void ShakenFramesAreDroppedAndAFieldJumpRestartsTheWindow() {
         Skip.If(FixtureDir() == null, Missing);

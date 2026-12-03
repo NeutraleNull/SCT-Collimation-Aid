@@ -120,6 +120,7 @@ public class CollimationVM : DockableVM {
             if (e.PropertyName is null or nameof(PluginSettings.Workflow)) {
                 RaisePropertyChanged(nameof(AutoSelected)); RaisePropertyChanged(nameof(ManualSelected));
                 (FlipCommand as RelayCommand)?.NotifyCanExecuteChanged();
+                _stopNote = null;
                 if (!IsRunning) { UpdateWorkflowTexts(); UpdateFlow(); }
             }
             if (e.PropertyName is nameof(PluginSettings.StepsIncreaseOutwards) && IsRunning) _focusDirChanged = true;
@@ -209,7 +210,7 @@ public class CollimationVM : DockableVM {
             // without a focuser there are no sides to collect: the coma comes from whatever side the user is on
             bool manualMeasuring = !auto && hasFocuser && !_reachedAdjust && Math.Min(a, b) < ManualFramesPerSide;
             if (!IsRunning) {
-                step = 1; kind = 0; hint = auto ? S["hintPrepAuto"] : S.F("hintPrepManual", dist);
+                step = 1; kind = 0; hint = _stopNote != null ? _stopNote(lang) : auto ? S["hintPrepAuto"] : S.F("hintPrepManual", dist);
             } else if (auto && _workflow?.Phase == WorkflowPhase.Measure) {
                 step = 2; kind = 1; hint = S["hintMeasureAuto"];
             } else if (manualMeasuring) {
@@ -330,7 +331,12 @@ public class CollimationVM : DockableVM {
         try { return _focuser.GetInfo()?.Connected == true; } catch (Exception) { return false; }
     }
 
-    public void RequestReset() { _resetRequested = true; SetStatus("stResetRequested"); }
+    /// <summary>"Turned": nothing to restart while no measurement runs.</summary>
+    public void RequestReset() {
+        if (!IsRunning) return;
+        _resetRequested = true;
+        SetStatus("stResetRequested");
+    }
     public void RequestFlip() { _flipRequested = true; }
     public void RequestRemeasure() {
         _remeasureRequested = true;
@@ -356,6 +362,8 @@ public class CollimationVM : DockableVM {
     /// interface nobody may sit at the N.I.N.A. computer: the start is refused instead.</param>
     public async Task Start(bool interactive = true) {
         if (IsRunning) return;
+        _stopNote = null;
+        UpdateFlow();
         try {
             if (!await EnsureTracking(interactive)) return;
             await Run();
@@ -437,7 +445,7 @@ public class CollimationVM : DockableVM {
         // a side flip found in an earlier run is not carried over: the focuser setting may have been corrected since
         _session?.ResetFocusSign();
         _focusDirChanged = false;
-        _remeasureRequested = false; _distanceChanged = false;
+        _resetRequested = false; _remeasureRequested = false; _distanceChanged = false;
         RefreshWorkflowState();
         // the automatic plan moves the focuser away from best focus: put it back when the loop ends,
         // even if the plan was switched to manual meanwhile
@@ -509,12 +517,13 @@ public class CollimationVM : DockableVM {
                 }
                 CurrentFocusMM = focusMM;
                 // "Turned": a new window and new references; the mount's drift learnt so far stays
-                if (_resetRequested) { _resetRequested = false; _session?.Restart(); }
+                if (_resetRequested) { _resetRequested = false; _session?.Restart(); _workflow.Turned(); }
                 if (_focusDirChanged) {
                     // the focuser direction setting changed: the frames so far carry the old sides
                     _focusDirChanged = false;
                     _session?.ResetFocusSign();
                     _session?.ClearWindow();
+                    _workflow.Turned();
                 }
 
                 // ---- capture ----
@@ -558,7 +567,8 @@ public class CollimationVM : DockableVM {
                 _session.ReducerFactor = optics.ReducerFactor;
                 _session.Target = Settings.Target;
                 _session.DesignSeeingArcsec = Settings.DesignSeeingArcsec; // recomputes the tolerances, keeps the model
-                _session.Window = Settings.WindowFrames;
+                _session.Window = _workflow.Window = Settings.WindowFrames;
+                _session.KeepSides = _workflow.KeepSides;
                 _session.SeeingFwhmArcsec = Settings.SeeingArcsec;
                 _session.Lang = S.Lang;
                 // without a focuser the side is not known: the session measures the coma only
@@ -622,6 +632,14 @@ public class CollimationVM : DockableVM {
                     _api.Publish();
                     _broadcast.Publish(res, WorkflowState, IsRunning, CurrentFocusMM);
                 });
+                if (_workflow.Failure is string why) {
+                    // phase 1 does not get anywhere: stop instead of moving the focuser on and on, and say why
+                    int frames = _workflow.Frames, dropped = _workflow.Dropped, donuts = _workflow.MedianDonuts;
+                    _stopNote = l => why == "shake" ? Strings.F(l, "failShake", frames, dropped) : Strings.F(l, "failDonuts", frames, donuts);
+                    Logger.Warning($"SCT-Kollimation: phase 1 stopped ({why}) after {frames} frames, {dropped} dropped, {donuts} donuts per frame (median)");
+                    Notification.ShowWarning(S["title"] + ": " + _stopNote(S.Lang));
+                    break;
+                }
             }
         } catch (OperationCanceledException) {
         } catch (Exception ex) {
@@ -636,7 +654,7 @@ public class CollimationVM : DockableVM {
             _session?.ReleaseBuffers();
             _frameBuf = null;
             IsRunning = false;
-            SetStatus("stStopped");
+            if (_stopNote != null) SetStatus(_stopNote); else SetStatus("stStopped");
             try { _status.StatusUpdate(new ApplicationStatus { Source = Title, Status = "" }); } catch (Exception ex) { Logger.Error(ex); }
             _api.Publish();
         }
@@ -645,6 +663,8 @@ public class CollimationVM : DockableVM {
     float[] _frameBuf;
     /// <summary>Steady clock for the frame times (the shake protection's drift limit needs the real frame interval).</summary>
     readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+    /// <summary>Why the plugin stopped the last run by itself (text per language); null: it did not.</summary>
+    Func<string, string> _stopNote;
     int _frameErrors;
     const int MaxFrameErrors = 5;
 

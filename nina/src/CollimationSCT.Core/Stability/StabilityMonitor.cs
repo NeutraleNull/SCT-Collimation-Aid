@@ -54,6 +54,10 @@ public sealed record StabilityOptions {
     /// <summary>Largest field velocity taken as drift ("/s; 3" per frame at 3.5 s per frame); a faster steady motion is
     /// not a mount.</summary>
     public double MaxDriftArcsecPerS { get; init; } = 3 / 3.5;
+    /// <summary>A focus position that was left for more frames than this: its references are compared along the field
+    /// motion measured meanwhile on the other side, not along the present velocity (the automatic workflow rests on one side
+    /// for a while).</summary>
+    public int StaleFrames { get; init; } = 6;
     /// <summary>Recent frames whose shifts give the drift velocity (median: one jump or wobble does not count).</summary>
     public int DriftFrames { get; init; } = 5;
     /// <summary>Largest change of the learnt drift once it is established, as an acceleration of the field ("/s²; the first
@@ -141,8 +145,9 @@ public sealed class StabilityMonitor {
         public double Length => Math.Sqrt(X * X + Y * Y);
     }
 
-    /// <summary>Star positions of one frame, its number and its time (s; for the drift prediction and allowance).</summary>
-    readonly record struct Ref(IReadOnlyList<StarPoint> Points, int N, double T);
+    /// <summary>Star positions of one frame, its number and its time (s; for the drift prediction and allowance), the way of
+    /// the field up to then and its unmeasured steps.</summary>
+    readonly record struct Ref(IReadOnlyList<StarPoint> Points, int N, double T, Vec2 Path, int Blind);
 
     readonly StabilityOptions _o;
     readonly Dictionary<string, Ref> _last = new();          // focus key -> latest frame at that focus
@@ -157,6 +162,10 @@ public sealed class StabilityMonitor {
     int _velCount;                                           // drift updates since Reset or Restart
     double _velT, _now;                                      // time of the last drift update and of this frame (s)
     readonly List<double> _times = new();                    // times of the recent frames (s): the frame interval
+    Vec2 _path;                                              // way of the field so far ("): measured from frame to frame where possible, else velocity
+    int _blind;                                              // frame steps of the path that were not measured (other focus, disturbed)
+    readonly Dictionary<string, int> _seen = new();          // focus key -> number of its latest frame
+    readonly Dictionary<string, int> _back = new();          // focus key -> number of its first frame after it was left for a while
 
     public StabilityMonitor(StabilityOptions options = null) {
         _o = options ?? StabilityOptions.Default;
@@ -185,6 +194,7 @@ public sealed class StabilityMonitor {
         _disturbed = false; _jump = false;
         _velSamples.Clear(); _vel = Vec2.Zero;
         _velCount = 0; _velT = 0; _now = 0; _times.Clear();
+        _path = Vec2.Zero; _blind = 0; _seen.Clear(); _back.Clear();
     }
 
     /// <summary>Frame interval (s): median of the recent intervals; FrameSeconds while there are none.</summary>
@@ -220,15 +230,21 @@ public sealed class StabilityMonitor {
         string key = frame.Focus.ToString("F2", CultureInfo.InvariantCulture);
         double asp = frame.ArcsecPerPx;
         int n = ++_n;
-        double now = _now = double.IsFinite(frame.Time) ? frame.Time : n * o.FrameSeconds;
+        double before = _now, now = _now = double.IsFinite(frame.Time) ? frame.Time : n * o.FrameSeconds;
         _times.Add(now);
         if (_times.Count > 6) _times.RemoveAt(0);
         double T = FrameInterval();
         double tolPx = Math.Max(1.5, 1.2 * o.SteadyArcsec / asp);
         double? ToArc(FieldShiftResult s) => s == null ? null : Math.Sqrt(s.Dx * s.Dx + s.Dy * s.Dy) * asp;
-        double Drift(Ref r) => o.DriftArcsec * Math.Max(0, n - r.N - 1);
-        // shift against the reference minus the drift expected since then (")
-        double Residual(FieldShiftResult s, Ref r) => new Vec2(s.Dx * asp - _vel.X * (now - r.T), s.Dy * asp - _vel.Y * (now - r.T)).Length;
+        // references from before this position was left for a while: the way of the field was measured on the other side
+        if (_seen.TryGetValue(key, out int lastSeen) && n - lastSeen > o.StaleFrames) _back[key] = n;
+        int back = _back.GetValueOrDefault(key);
+        bool Stale(Ref r) => r.N < back;
+        double Drift(Ref r) => o.DriftArcsec * Math.Max(0, Stale(r) ? _blind - r.Blind : n - r.N - 1);
+        double dt = n > 1 ? now - before : 0;
+        // shift expected since the reference ("): along the measured way, or along the velocity
+        Vec2 Expected(Ref r) => Stale(r) ? new Vec2(_path.X - r.Path.X + _vel.X * dt, _path.Y - r.Path.Y + _vel.Y * dt) : new Vec2(_vel.X * (now - r.T), _vel.Y * (now - r.T));
+        double Residual(FieldShiftResult s, Ref r) { var e = Expected(r); return new Vec2(s.Dx * asp - e.X, s.Dy * asp - e.Y).Length; }
         // while the drift is not established the residual is the raw shift: at longer frame intervals than FrameSeconds a
         // drift up to MaxDriftArcsecPerS moves the field further per frame, so that much more may be learnt
         double Learning(Ref r) => _velCount < o.DriftFrames ? o.MaxDriftArcsecPerS * Math.Max(0, now - r.T - (n - r.N) * o.FrameSeconds) : 0;
@@ -256,7 +272,8 @@ public sealed class StabilityMonitor {
         bool smear = double.IsFinite(frame.Smear) && frame.Smear > bas + smearMargin && frame.Smear > o.SmearFactor * bas;
         // learn the drift from this frame's shift, then judge the frame against it. Not from smeared frames, and not from
         // a jump (a turned screw): only shifts within the jump threshold of the current prediction can be drift
-        if (sPrev != null && !smear && Fit(sPrev, prevRef) <= o.JumpArcsec + Drift(prevRef) + Learning(prevRef)) {
+        // (an old reference says nothing about the present velocity)
+        if (sPrev != null && !smear && !Stale(prevRef) && Fit(sPrev, prevRef) <= o.JumpArcsec + Drift(prevRef) + Learning(prevRef)) {
             double age = Math.Max(1e-3, now - prevRef.T);
             _velSamples.Add(new Vec2(sPrev.Dx * asp / age, sPrev.Dy * asp / age));
             if (_velSamples.Count > o.DriftFrames) _velSamples.RemoveAt(0);
@@ -267,7 +284,12 @@ public sealed class StabilityMonitor {
         bool moving = smear || lost || (sPrev != null && Fit(sPrev, prevRef) > o.SteadyArcsec + Drift(prevRef));
         // a frame with too few stars (cloud) cannot be compared with: the older reference stays
         bool enoughStars = frame.Points.Count >= o.MinMatches;
-        if (enoughStars) _last[key] = new Ref(frame.Points, n, now);
+        // the way of the field: only what calm frames show (a turned screw must stay visible as a jump)
+        if (sPrev != null && prevRef.N == n - 1 && !moving && !_disturbed) _path = new Vec2(_path.X + sPrev.Dx * asp, _path.Y + sPrev.Dy * asp);
+        else { _path = new Vec2(_path.X + _vel.X * dt, _path.Y + _vel.Y * dt); _blind++; }
+        _seen[key] = n;
+        var here = new Ref(frame.Points, n, now, _path, _blind);
+        if (enoughStars) _last[key] = here;
         string state, reason = null;
         bool accept = false, reset = false;
         if (moving) {
@@ -286,14 +308,14 @@ public sealed class StabilityMonitor {
                 if (reset) {
                     // every older reference shows the field before the mirror moved (the mount's drift goes on)
                     _anchor.Clear(); _base.Clear(); _last.Clear();
-                    if (enoughStars) _last[key] = new Ref(frame.Points, n, now);
+                    if (enoughStars) _last[key] = here;
                 }
             } else state = StabilityState.Settling;
         } else {
             state = StabilityState.Stable; accept = true;
         }
         if (accept) {
-            if (enoughStars) _anchor[key] = new Ref(frame.Points, n, now);
+            if (enoughStars) _anchor[key] = here;
             if (double.IsFinite(frame.Smear)) {
                 if (!_base.TryGetValue(key, out var b)) _base[key] = b = new List<double>();
                 b.Add(frame.Smear);
